@@ -1,0 +1,2004 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blueberry — Smart Workspace Browser</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #0f172a !important;
+            color: #f8fafc;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+        }
+        .blueberry-bg {
+            background:
+                radial-gradient(circle at 12% 10%, rgba(59, 130, 246, 0.25) 0%, transparent 45%),
+                radial-gradient(circle at 88% 88%, rgba(99, 102, 241, 0.22) 0%, transparent 50%),
+                #0f172a;
+        }
+        .glass {
+            background: rgba(18, 26, 46, 0.92);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 999px; }
+    </style>
+</head>
+<body class="blueberry-bg h-screen w-screen flex flex-col select-none antialiased">
+
+    <!-- Toast Container -->
+    <div id="toast-box" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- TOP BROWSER CHROME -->
+    <header class="glass border-x-0 border-t-0 z-30 flex flex-col shrink-0">
+        <!-- Tab Strip -->
+        <div class="flex items-center gap-1.5 px-2.5 pt-2 pb-1.5 border-b border-slate-700/50">
+            <button type="button" onclick="navigateCurrentTab('home')" class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer shrink-0">
+                <span class="w-6 h-6 rounded-lg bg-blue-600 flex items-center justify-center text-xs shadow">🫐</span>
+                <span class="font-bold text-sm tracking-tight text-white hidden sm:inline">Blueberry</span>
+            </button>
+
+            <div id="tabs-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0"></div>
+
+            <button type="button" onclick="createTab('home')" title="New Tab" class="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+
+            <!-- GAME CONTROLLER POPUP BUTTON RIGHT NEXT TO SETTINGS -->
+            <div class="relative shrink-0">
+                <button type="button" id="controller-menu-btn" onclick="toggleControllerPopover(event)" title="125+ Games Controller"
+                    class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-violet-600/25 hover:bg-violet-600/40 border border-violet-400/40 text-violet-200 text-xs font-bold cursor-pointer">
+                    <span class="text-sm">🎮</span>
+                    <span>125+ Games</span>
+                </button>
+                <div id="controller-popover" class="hidden absolute right-0 mt-2 w-80 sm:w-96 glass rounded-2xl p-3 shadow-2xl border border-slate-600/60 z-50">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-violet-300">🎮 Blueberry Arcade (125 Games)</span>
+                        <button type="button" onclick="closePopovers(); navigateCurrentTab('games');" class="text-[11px] font-bold text-blue-300 hover:underline cursor-pointer">Full Arcade →</button>
+                    </div>
+                    <input id="popover-game-search" type="text" oninput="renderControllerPopoverList(this.value)" placeholder="Filter 125 games..."
+                        class="w-full px-3 py-1.5 mb-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-violet-400" />
+                    <div id="controller-popover-list" class="max-h-72 overflow-y-auto grid grid-cols-2 gap-1.5 pr-1"></div>
+                </div>
+            </div>
+
+            <!-- SETTINGS & APPS BUTTON -->
+            <div class="relative shrink-0">
+                <button type="button" id="settings-menu-btn" onclick="toggleSettingsPopover(event)" title="Settings & Apps"
+                    class="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                </button>
+                <div id="settings-popover" class="hidden absolute right-0 mt-2 w-60 glass rounded-2xl p-2 shadow-2xl border border-slate-600/60 z-50 space-y-1 text-xs">
+                    <button type="button" onclick="closePopovers(); navigateCurrentTab('roblox');" class="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-800 text-left font-bold cursor-pointer"><span>🧱</span> Roblox 3D</button>
+                    <button type="button" onclick="closePopovers(); navigateCurrentTab('chess');" class="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-800 text-left font-bold cursor-pointer"><span>♟️</span> Chess.com Pro</button>
+                    <button type="button" onclick="closePopovers(); navigateCurrentTab('youtube');" class="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-800 text-left font-bold cursor-pointer"><span>▶️</span> YouTube Watch</button>
+                    <button type="button" onclick="closePopovers(); navigateCurrentTab('games');" class="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-800 text-left font-bold cursor-pointer"><span>🎮</span> All 125+ Games</button>
+                    <button type="button" onclick="closePopovers(); navigateCurrentTab('notes');" class="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-800 text-left font-bold cursor-pointer"><span>📝</span> Notes Scratchpad</button>
+                    <button type="button" onclick="closePopovers(); navigateCurrentTab('calculator');" class="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-800 text-left font-bold cursor-pointer"><span>🧮</span> Calculator</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation & Omnibox -->
+        <div class="flex items-center gap-1.5 px-2.5 py-2">
+            <button type="button" id="btn-back" onclick="goBack()" class="p-2 rounded-xl text-slate-300 hover:bg-slate-800 disabled:opacity-30 cursor-pointer"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+            <button type="button" id="btn-fwd" onclick="goForward()" class="p-2 rounded-xl text-slate-300 hover:bg-slate-800 disabled:opacity-30 cursor-pointer"><i data-lucide="arrow-right" class="w-4 h-4"></i></button>
+            <button type="button" onclick="reloadCurrentTab()" class="p-2 rounded-xl text-slate-300 hover:bg-slate-800 cursor-pointer"><i data-lucide="rotate-cw" class="w-4 h-4"></i></button>
+            <button type="button" onclick="navigateCurrentTab('home')" class="p-2 rounded-xl text-slate-300 hover:bg-slate-800 cursor-pointer"><i data-lucide="home" class="w-4 h-4"></i></button>
+
+            <form onsubmit="event.preventDefault(); handleSearchSubmission(document.getElementById('omnibox-input').value);" class="flex-1 flex items-center relative min-w-0">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none"></i>
+                <input id="omnibox-input" type="text" autocomplete="off" spellcheck="false"
+                    placeholder="Search DuckDuckGo or type roblox, chess, youtube, games..."
+                    class="w-full h-9 pl-10 pr-16 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-400" />
+                <button type="submit" class="absolute right-1.5 px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white cursor-pointer">Go</button>
+            </form>
+
+            <button type="button" onclick="toggleAiSidebar()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 border border-blue-400/40 text-xs font-bold text-blue-100 cursor-pointer shrink-0">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-300"></i>
+                <span class="hidden sm:inline">Blueberry AI</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- WORKSPACE BODY -->
+    <div class="flex-1 flex min-h-0 w-full relative overflow-hidden">
+        <main id="viewport" class="flex-1 h-full overflow-y-auto flex flex-col min-w-0 bg-[#0f172a]"></main>
+
+        <!-- Blueberry AI Sidebar -->
+        <aside id="ai-sidebar" class="hidden w-full sm:w-96 h-full glass border-y-0 border-r-0 flex-col shrink-0 z-20 absolute sm:relative right-0 top-0">
+            <div class="px-4 py-3 border-b border-slate-700/60 flex items-center justify-between bg-slate-900/50">
+                <div class="flex items-center gap-2 font-bold text-sm text-white">
+                    <span class="text-blue-400">✨</span> Blueberry AI
+                </div>
+                <button type="button" onclick="toggleAiSidebar(false)" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="ai-feed" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
+                <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3.5 text-slate-200 leading-relaxed">
+                    <div class="font-bold text-blue-300 mb-1">Welcome to Blueberry AI 🫐</div>
+                    Ask me anything about your active tab, chess tactics, Roblox scripts, or web searches!
+                </div>
+            </div>
+            <form onsubmit="event.preventDefault(); sendAiPrompt();" class="p-3 border-t border-slate-700/60 bg-slate-900/50 flex gap-2">
+                <input id="ai-prompt-input" type="text" placeholder="Ask Blueberry AI..." class="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-blue-400" />
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white cursor-pointer">Send</button>
+            </form>
+        </aside>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. CORE HELPERS & GLOBAL STATE
+        // ==========================================
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function refreshIcons(root = document) {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                try { window.lucide.createIcons({ root }); } catch (e) {}
+            }
+        }
+
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            if (!box) return;
+            const el = document.createElement('div');
+            el.className = 'glass px-4 py-2 rounded-xl text-xs font-bold text-white border border-blue-400/50 shadow-xl';
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => el.remove(), 2400);
+        }
+
+        let activeCleanup = null;
+        function runCleanup() {
+            if (typeof activeCleanup === 'function') {
+                try { activeCleanup(); } catch (e) {}
+                activeCleanup = null;
+            }
+        }
+
+        const state = {
+            tabs: [],
+            activeTabId: null,
+            aiOpen: false,
+            notes: '# Blueberry Notes\n\nType your notes here...',
+            calcDisplay: '0',
+            // Roblox state
+            robloxView: 'discover',
+            robloxWorld: 'brookhaven',
+            robloxDetailId: 'brookhaven',
+            robloxSearch: '',
+            robloxRobux: 1250,
+            robloxChatOpen: true,
+            robloxLeaderboardOpen: true,
+            robloxAvatar: { skin: '#facc15', shirt: '#2563eb', pants: '#16a34a', hat: 'crown', tool: 'sword' },
+            robloxChat: [
+                { user: 'System', text: 'Welcome to Roblox! Press / to chat, Shift for Shift-Lock.', color: 'text-amber-300' },
+                { user: 'Builderman', text: 'Check out the 3D studded worlds!', color: 'text-sky-300' }
+            ],
+            // YouTube state
+            ytQuery: 'Minecraft Parkour Gameplay',
+            ytSelectedId: 'M7lc1UVf-VE',
+            ytSelectedTitle: 'YouTube Developers Live — Interactive Player',
+            ytSelectedChannel: 'YouTube Official',
+            ytEngine: 'standard',
+            ytResults: [],
+            ytLoading: false,
+            // Arcade state
+            arcadeFilter: 'All',
+            arcadeSearch: '',
+            activeArcadeGame: null
+        };
+
+        // ==========================================
+        // 2. 125+ GAMES CATALOG
+        // ==========================================
+        const GAMES_CATALOG = [
+            { id: 'roblox-3d', title: 'Roblox 3D', cat: '3D World', icon: '🧱', mode: 'roblox' },
+            { id: 'chess-pro', title: 'Chess.com Pro', cat: 'Strategy', icon: '♟️', mode: 'chess' },
+            { id: 'neon-snake', title: 'Neon Snake', cat: 'Arcade', icon: '🐍', mode: 'snake' },
+            { id: 'space-invaders', title: 'Galaxy Blaster', cat: 'Shooter', icon: '🚀', mode: 'shooter' },
+            { id: 'dino-runner', title: 'Cyber Dash Runner', cat: 'Runner', icon: '🦖', mode: 'runner' },
+            { id: 'brick-breaker', title: 'Neon Brick Breaker', cat: 'Arcade', icon: '🧱', mode: 'pong' },
+            { id: 'memory-match', title: 'Emoji Memory Flip', cat: 'Memory', icon: '🧠', mode: 'memory' }
+        ];
+
+        const EXTRA_GAME_NAMES = [
+            ['Starfighter X', 'Shooter', '🛸'], ['Turbo Drift 3D', 'Racing', '🏎️'], ['Pixel Tennis', 'Sports', '🎾'],
+            ['Flappy Berry', 'Runner', '🫐'], ['Asteroid Storm', 'Shooter', '☄️'], ['Cosmic Pong', 'Arcade', '🏓'],
+            ['Ninja Leap', 'Runner', '🥷'], ['Laser Defender', 'Shooter', '🔫'], ['Jungle Temple Run', 'Runner', '🗿'],
+            ['Super Goal Kick', 'Sports', '⚽'], ['Home Run Derby', 'Sports', '⚾'], ['Hoops Fever', 'Sports', '🏀'],
+            ['Cyber Moto', 'Racing', '🏍️'], ['Ocean Shark Swim', 'Runner', '🦈'], ['Sky Dragon Rider', 'Shooter', '🐉'],
+            ['Alien Signal Match', 'Memory', '👽'], ['Wizard Spell Pairs', 'Memory', '🪄'], ['Donut Bakery Flip', 'Memory', '🍩'],
+            ['Rocket Escape', 'Runner', '🚀'], ['Subway Hoverboard', 'Runner', '🛹'], ['Ice Hockey Pro', 'Sports', '🏒'],
+            ['Bowling Strike', 'Sports', '🎳'], ['Golf Masters', 'Sports', '⛳'], ['Volleyball Spike', 'Sports', '🏐'],
+            ['Meteor Dodge', 'Shooter', '🌑'], ['Drone Arena', 'Shooter', '🚁'], ['Tank Battalion', 'Shooter', '🪖'],
+            ['Pirate Cannon', 'Shooter', '🏴‍☠️'], ['Knight Quest Run', 'Runner', '🛡️'], ['Unicorn Cloud Hop', 'Runner', '🦄'],
+            ['Fox Forest Dash', 'Runner', '🦊'], ['Penguin Slide', 'Runner', '🐧'], ['Panda Bamboo Jump', 'Runner', '🐼'],
+            ['Robot Factory', 'Arcade', '🤖'], ['Pac-Berry Maze', 'Arcade', '👻'], ['Pinball Wizard', 'Arcade', '🎰'],
+            ['Air Hockey Neon', 'Arcade', '🥏'], ['Paddle Smash', 'Arcade', '🏸'], ['Crystal Breakout', 'Arcade', '💎'],
+            ['Neon Racer GT', 'Racing', '🏁'], ['Formula Apex', 'Racing', '🏆'], ['Monster Truck Jam', 'Racing', '🛻'],
+            ['Space Shuttle', 'Shooter', '🛰️'], ['Planet Defender', 'Shooter', '🪐'], ['Galaxy Warp', 'Shooter', '🌌'],
+            ['Fruit Slice Ninja', 'Arcade', '🍉'], ['Bubble Pop Deluxe', 'Arcade', '🫧'], ['Gem Hunter', 'Memory', '💠'],
+            ['Dino Fossil Match', 'Memory', '🦴'], ['Planet Memory', 'Memory', '🌍'], ['Flag Quiz Match', 'Memory', '🚩'],
+            ['Animal Pairs', 'Memory', '🦁'], ['Sushi Chef Match', 'Memory', '🍣'], ['Music Note Pairs', 'Memory', '🎵'],
+            ['Supercar Sprint', 'Racing', '🚘'], ['Desert Rally', 'Racing', '🏜️'], ['Snowboard Slalom', 'Sports', '🏂'],
+            ['Surf Wave Rider', 'Sports', '🏄'], ['Archery Master', 'Sports', '🏹'], ['Boxing Champ', 'Sports', '🥊'],
+            ['Karate Dojo', 'Arcade', '🥋'], ['Zombie Outpost', 'Shooter', '🧟'], ['Mech Warrior', 'Shooter', '🦾'],
+            ['Cyber Sniper', 'Shooter', '🎯'], ['Submarine Sonar', 'Shooter', '🚤'], ['Helicopter Rescue', 'Runner', '🚁'],
+            ['Train Surfer', 'Runner', '🚆'], ['Lava Floor Jump', 'Runner', '🌋'], ['Castle Escape', 'Runner', '🏰'],
+            ['Vampire Bat Fly', 'Runner', '🦇'], ['Bee Honey Collect', 'Runner', '🐝'], ['Frog River Hop', 'Runner', '🐸'],
+            ['Cat Rooftop Run', 'Runner', '🐈'], ['Dog Park Fetch', 'Runner', '🐕'], ['Hamster Wheel', 'Runner', '🐹'],
+            ['Retro Breakout 2', 'Arcade', '🕹️'], ['Hyper Pong', 'Arcade', '⚡'], ['Solar Flare', 'Shooter', '☀️'],
+            ['Void Striker', 'Shooter', '🕳️'], ['Nova Blitz', 'Shooter', '💥'], ['Quantum Dash', 'Runner', '⚛️'],
+            ['Gravity Flip', 'Runner', '🔄'], ['Neon Tunnel', 'Racing', '🌈'], ['Midnight Highway', 'Racing', '🌃'],
+            ['Canyon Rush', 'Racing', '🏞️'], ['Beach Buggy', 'Racing', '🏖️'], ['Arctic Drift', 'Racing', '❄️'],
+            ['Emoji Match 2', 'Memory', '😎'], ['Card Flip Pro', 'Memory', '🃏'], ['Color Matrix', 'Memory', '🎨'],
+            ['Shape Memory', 'Memory', '🔷'], ['Number Recall', 'Memory', '🔢'], ['Crown Memory', 'Memory', '👑'],
+            ['Treasure Chest', 'Memory', '🧰'], ['Potion Alchemist', 'Memory', '🧪'], ['Space Helmets', 'Memory', '👨‍🚀'],
+            ['Cyber Masks', 'Memory', '🎭'], ['Pixel Swords', 'Memory', '⚔️'], ['Shield Wall', 'Memory', '🛡️'],
+            ['Dragon Eggs', 'Memory', '🥚'], ['Star Constellations', 'Memory', '✨'], ['Ocean Reef', 'Memory', '🐠'],
+            ['Jungle Birds', 'Memory', '🦜'], ['Safari Tracker', 'Memory', '🦒'], ['Arctic Fox', 'Memory', '🐺'],
+            ['Mountain Goat', 'Runner', '🐐'], ['Eagle Sky Dive', 'Runner', '🦅'], ['Cheetah Sprint', 'Runner', '🐆'],
+            ['Kangaroo Bounce', 'Runner', '🦘'], ['Dolphin Leap', 'Runner', '🐬'], ['Falcon Strike', 'Shooter', '🪶'],
+            ['Phoenix Rebirth', 'Shooter', '🔥'], ['Thunderbolt Jet', 'Shooter', '✈️'], ['Stealth Bomber', 'Shooter', '🛩️'],
+            ['Orbit Laser', 'Shooter', '🔭'], ['Comet Crusher', 'Shooter', '💫'], ['Nebula Patrol', 'Shooter', '🌠'],
+            ['Titan Defense', 'Shooter', '🏛️']
+        ];
+
+        EXTRA_GAME_NAMES.forEach((item, idx) => {
+            const cat = item[1];
+            const mode = cat === 'Shooter' ? 'shooter' : (cat === 'Memory' ? 'memory' : (cat === 'Arcade' || cat === 'Sports' ? 'pong' : 'runner'));
+            GAMES_CATALOG.push({
+                id: 'game-' + (idx + 8),
+                title: item[0],
+                cat,
+                icon: item[2],
+                mode
+            });
+        });
+
+        function renderControllerPopoverList(filterText = '') {
+            const list = document.getElementById('controller-popover-list');
+            if (!list) return;
+            const q = filterText.trim().toLowerCase();
+            const matches = GAMES_CATALOG.filter(g => !q || g.title.toLowerCase().includes(q) || g.cat.toLowerCase().includes(q));
+            list.innerHTML = matches.map(g => `
+                <button type="button" onclick="launchCatalogGame('${g.id}')"
+                    class="flex items-center gap-2 p-2 rounded-xl bg-slate-800/90 hover:bg-violet-600/35 border border-slate-700/70 text-left text-xs cursor-pointer">
+                    <span class="text-base shrink-0">${g.icon}</span>
+                    <div class="min-w-0">
+                        <div class="font-bold text-white truncate">${escapeHtml(g.title)}</div>
+                        <div class="text-[10px] text-slate-400">${escapeHtml(g.cat)}</div>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        window.toggleControllerPopover = function(e) {
+            if (e) e.stopPropagation();
+            document.getElementById('settings-popover')?.classList.add('hidden');
+            const pop = document.getElementById('controller-popover');
+            if (!pop) return;
+            pop.classList.toggle('hidden');
+            if (!pop.classList.contains('hidden')) {
+                renderControllerPopoverList('');
+                document.getElementById('popover-game-search')?.focus();
+            }
+        };
+
+        window.toggleSettingsPopover = function(e) {
+            if (e) e.stopPropagation();
+            document.getElementById('controller-popover')?.classList.add('hidden');
+            document.getElementById('settings-popover')?.classList.toggle('hidden');
+        };
+
+        window.closePopovers = function() {
+            document.getElementById('controller-popover')?.classList.add('hidden');
+            document.getElementById('settings-popover')?.classList.add('hidden');
+        };
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#controller-popover') && !e.target.closest('#controller-menu-btn')) {
+                document.getElementById('controller-popover')?.classList.add('hidden');
+            }
+            if (!e.target.closest('#settings-popover') && !e.target.closest('#settings-menu-btn')) {
+                document.getElementById('settings-popover')?.classList.add('hidden');
+            }
+        });
+
+        window.launchCatalogGame = function(gameId) {
+            closePopovers();
+            const g = GAMES_CATALOG.find(x => x.id === gameId);
+            if (!g) return;
+            if (g.mode === 'roblox') {
+                navigateCurrentTab('roblox');
+            } else if (g.mode === 'chess') {
+                navigateCurrentTab('chess');
+            } else {
+                state.activeArcadeGame = g;
+                navigateCurrentTab('games');
+            }
+        };
+
+        // ==========================================
+        // 3. TAB & NAVIGATION ENGINE
+        // ==========================================
+        function getActiveTab() {
+            return state.tabs.find(t => t.id === state.activeTabId) || null;
+        }
+
+        function getTabTitle(route, query = '') {
+            const map = {
+                home: 'New Tab',
+                roblox: 'Roblox',
+                chess: 'Chess.com',
+                youtube: 'YouTube',
+                games: 'Arcade (125+)',
+                notes: 'Notes',
+                calculator: 'Calculator',
+                search: query ? `${query} — Search` : 'Search'
+            };
+            return map[route] || 'Blueberry';
+        }
+
+        window.createTab = function(route = 'home', query = '') {
+            const id = 'tab_' + Math.random().toString(36).slice(2, 9);
+            const tab = {
+                id,
+                title: getTabTitle(route, query),
+                history: [{ route, query }],
+                idx: 0,
+                searchResults: null
+            };
+            state.tabs.push(tab);
+            state.activeTabId = id;
+            renderAll();
+            if (route === 'search' && query) runSearchForTab(tab, query);
+        };
+
+        window.closeTab = function(id, e) {
+            if (e) e.stopPropagation();
+            const i = state.tabs.findIndex(t => t.id === id);
+            if (i === -1) return;
+            state.tabs.splice(i, 1);
+            if (state.tabs.length === 0) {
+                createTab('home');
+                return;
+            }
+            if (state.activeTabId === id) {
+                state.activeTabId = state.tabs[Math.min(i, state.tabs.length - 1)].id;
+            }
+            renderAll();
+        };
+
+        window.switchTab = function(id) {
+            state.activeTabId = id;
+            renderAll();
+        };
+
+        window.navigateCurrentTab = function(route, query = '') {
+            const tab = getActiveTab();
+            if (!tab) return;
+            tab.history = tab.history.slice(0, tab.idx + 1);
+            tab.history.push({ route, query });
+            tab.idx = tab.history.length - 1;
+            tab.title = getTabTitle(route, query);
+            tab.searchResults = null;
+            renderAll();
+            if (route === 'search' && query) runSearchForTab(tab, query);
+        };
+
+        window.goBack = function() {
+            const tab = getActiveTab();
+            if (!tab || tab.idx <= 0) return;
+            tab.idx--;
+            const cur = tab.history[tab.idx];
+            tab.title = getTabTitle(cur.route, cur.query);
+            renderAll();
+        };
+
+        window.goForward = function() {
+            const tab = getActiveTab();
+            if (!tab || tab.idx >= tab.history.length - 1) return;
+            tab.idx++;
+            const cur = tab.history[tab.idx];
+            tab.title = getTabTitle(cur.route, cur.query);
+            renderAll();
+        };
+
+        window.reloadCurrentTab = function() {
+            renderViewport();
+            showToast('Tab reloaded');
+        };
+
+        window.handleSearchSubmission = function(raw) {
+            const q = (raw || '').trim();
+            if (!q) return navigateCurrentTab('home');
+            const low = q.toLowerCase();
+            if (low === 'roblox' || low === 'roblox.com' || low === 'blueberry://roblox') return navigateCurrentTab('roblox');
+            if (low === 'chess' || low === 'chess.com' || low === 'blueberry://chess') return navigateCurrentTab('chess');
+            if (low === 'youtube' || low === 'youtube.com' || low === 'blueberry://youtube') return navigateCurrentTab('youtube');
+            if (low === 'games' || low === 'arcade' || low === 'blueberry://games') return navigateCurrentTab('games');
+            if (low === 'notes' || low === 'blueberry://notes') return navigateCurrentTab('notes');
+            if (low === 'calculator' || low === 'calc' || low === 'blueberry://calculator') return navigateCurrentTab('calculator');
+            navigateCurrentTab('search', q);
+        };
+
+        window.toggleAiSidebar = function(force) {
+            state.aiOpen = typeof force === 'boolean' ? force : !state.aiOpen;
+            const el = document.getElementById('ai-sidebar');
+            if (!el) return;
+            el.classList.toggle('hidden', !state.aiOpen);
+            el.classList.toggle('flex', state.aiOpen);
+        };
+
+        window.sendAiPrompt = function() {
+            const inp = document.getElementById('ai-prompt-input');
+            const feed = document.getElementById('ai-feed');
+            if (!inp || !feed || !inp.value.trim()) return;
+            const q = inp.value.trim();
+            inp.value = '';
+            feed.innerHTML += `<div class="flex justify-end"><div class="bg-blue-600 text-white rounded-2xl px-3.5 py-2 max-w-[85%]">${escapeHtml(q)}</div></div>`;
+            const tab = getActiveTab();
+            let reply = `Here is a quick Blueberry AI tip for **${escapeHtml(tab?.title || 'your workspace')}**: Use the omnibox to jump straight to **Roblox**, **Chess.com**, **YouTube**, or any of the **125+ Games**!`;
+            if (q.toLowerCase().includes('chess')) {
+                reply = 'In **Chess.com Pro**, control the center (`e4`/`d4`), develop knights before bishops, castle early, and click **Game Review** after your match to inspect accuracy!';
+            } else if (q.toLowerCase().includes('roblox')) {
+                reply = 'In **Roblox 3D**, drag with your mouse to orbit the camera, scroll to zoom into First-Person, press **Shift** for Shift-Lock, and press **1 / 2 / 3** to equip your Sword, Trowel, or Bloxy Cola!';
+            }
+            feed.innerHTML += `<div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3 text-slate-200 leading-relaxed">${reply}</div>`;
+            feed.scrollTop = feed.scrollHeight;
+        };
+
+        function renderAll() {
+            const bar = document.getElementById('tabs-bar');
+            const tab = getActiveTab();
+            if (bar) {
+                bar.innerHTML = state.tabs.map(t => {
+                    const active = t.id === state.activeTabId;
+                    return `
+                        <div onclick="switchTab('${t.id}')" class="flex items-center gap-2 h-8 px-3 rounded-xl text-xs font-semibold cursor-pointer min-w-[115px] max-w-[190px] shrink-0 border ${active ? 'bg-slate-800 text-white border-blue-400/50' : 'bg-slate-900/40 text-slate-400 hover:text-white border-transparent'}">
+                            <span class="truncate flex-1">${escapeHtml(t.title)}</span>
+                            <button type="button" onclick="closeTab('${t.id}', event)" class="hover:text-rose-400 px-1 cursor-pointer">×</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+            if (tab) {
+                const cur = tab.history[tab.idx];
+                const omni = document.getElementById('omnibox-input');
+                if (omni && document.activeElement !== omni) {
+                    omni.value = cur.route === 'home' ? '' : (cur.route === 'search' ? cur.query : `blueberry://${cur.route}`);
+                }
+                const backBtn = document.getElementById('btn-back');
+                const fwdBtn = document.getElementById('btn-fwd');
+                if (backBtn) backBtn.disabled = tab.idx <= 0;
+                if (fwdBtn) fwdBtn.disabled = tab.idx >= tab.history.length - 1;
+            }
+            renderViewport();
+            refreshIcons();
+        }
+
+        function renderViewport() {
+            runCleanup();
+            const vp = document.getElementById('viewport');
+            const tab = getActiveTab();
+            if (!vp || !tab) return;
+            const cur = tab.history[tab.idx];
+            if (cur.route === 'home') renderHomeView(vp);
+            else if (cur.route === 'roblox') renderRobloxView(vp);
+            else if (cur.route === 'chess') renderChessView(vp);
+            else if (cur.route === 'youtube') renderYouTubeView(vp);
+            else if (cur.route === 'games') renderGamesArcadeView(vp);
+            else if (cur.route === 'notes') renderNotesView(vp);
+            else if (cur.route === 'calculator') renderCalculatorView(vp);
+            else if (cur.route === 'search') renderSearchView(vp, tab, cur.query);
+            refreshIcons(vp);
+        }
+
+        // ==========================================
+        // 4. HOME VIEW
+        // ==========================================
+        function renderHomeView(vp) {
+            vp.innerHTML = `
+                <div class="flex-1 flex flex-col items-center justify-center px-4 py-8 max-w-4xl mx-auto w-full">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/35 text-blue-200 text-xs font-bold mb-3">
+                        <span>🫐</span><span>Blueberry Smart Browser</span>
+                    </div>
+                    <div id="home-clock" class="text-5xl sm:text-6xl font-black tracking-tight text-white mb-6 font-mono">12:00</div>
+
+                    <form onsubmit="event.preventDefault(); handleSearchSubmission(document.getElementById('home-q').value);" class="w-full max-w-2xl mb-10">
+                        <div class="flex items-center glass rounded-2xl px-4 py-3 border border-slate-600/70 focus-within:border-blue-400 shadow-2xl">
+                            <i data-lucide="search" class="w-5 h-5 text-blue-400 mr-3"></i>
+                            <input id="home-q" type="text" placeholder="Search DuckDuckGo or open Roblox, Chess.com, YouTube..."
+                                class="flex-1 bg-transparent text-sm sm:text-base text-white placeholder-slate-400 focus:outline-none" />
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold cursor-pointer">Search</button>
+                        </div>
+                    </form>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 w-full max-w-3xl">
+                        <button type="button" onclick="navigateCurrentTab('roblox')" class="glass hover:bg-slate-800/90 p-4 rounded-2xl flex flex-col items-center gap-2 border border-slate-700/70 cursor-pointer">
+                            <span class="text-3xl">🧱</span>
+                            <span class="text-xs font-extrabold text-white">Roblox</span>
+                        </button>
+                        <button type="button" onclick="navigateCurrentTab('chess')" class="glass hover:bg-slate-800/90 p-4 rounded-2xl flex flex-col items-center gap-2 border border-slate-700/70 cursor-pointer">
+                            <span class="text-3xl">♟️</span>
+                            <span class="text-xs font-extrabold text-white">Chess.com</span>
+                        </button>
+                        <button type="button" onclick="navigateCurrentTab('youtube')" class="glass hover:bg-slate-800/90 p-4 rounded-2xl flex flex-col items-center gap-2 border border-slate-700/70 cursor-pointer">
+                            <span class="text-3xl">▶️</span>
+                            <span class="text-xs font-extrabold text-white">YouTube</span>
+                        </button>
+                        <button type="button" onclick="navigateCurrentTab('games')" class="glass hover:bg-slate-800/90 p-4 rounded-2xl flex flex-col items-center gap-2 border border-slate-700/70 cursor-pointer">
+                            <span class="text-3xl">🎮</span>
+                            <span class="text-xs font-extrabold text-white">125+ Games</span>
+                        </button>
+                        <button type="button" onclick="navigateCurrentTab('notes')" class="glass hover:bg-slate-800/90 p-4 rounded-2xl flex flex-col items-center gap-2 border border-slate-700/70 cursor-pointer">
+                            <span class="text-3xl">📝</span>
+                            <span class="text-xs font-extrabold text-white">Notes</span>
+                        </button>
+                        <button type="button" onclick="navigateCurrentTab('calculator')" class="glass hover:bg-slate-800/90 p-4 rounded-2xl flex flex-col items-center gap-2 border border-slate-700/70 cursor-pointer">
+                            <span class="text-3xl">🧮</span>
+                            <span class="text-xs font-extrabold text-white">Calculator</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+            const tick = () => {
+                const el = document.getElementById('home-clock');
+                if (el) el.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            };
+            tick();
+            const iv = setInterval(tick, 1000);
+            activeCleanup = () => clearInterval(iv);
+        }
+
+        // ==========================================
+        // 5. ROBLOX.COM & 3D COREGUI CLIENT
+        // ==========================================
+        const ROBLOX_EXPERIENCES = [
+            { id: 'brookhaven', title: 'Brookhaven 🏡RP', creator: 'Wolfpaq', verified: true, playing: '418.2K', visits: '54.8B', rating: '91%', genre: 'Town and City', icon: '🏡', color: 'from-sky-500 via-blue-600 to-indigo-700', desc: 'A place to hang out with like minded people and roleplay. Own and live in amazing houses, drive cool vehicles and explore the city!' },
+            { id: 'tower', title: 'Tower of Hell', creator: 'YXCeptional Studios', verified: true, playing: '142.8K', visits: '24.1B', rating: '94%', genre: 'Obby', icon: '🗼', color: 'from-pink-600 via-fuchsia-600 to-purple-800', desc: 'Reach the top of the tower made of randomly generated stages before the timer runs out. No checkpoints!' },
+            { id: 'bedwars', title: 'BedWars ⚔️ [LIVE]', creator: 'Easy.gg', verified: true, playing: '96.4K', visits: '9.7B', rating: '93%', genre: 'Fighting', icon: '⚔️', color: 'from-amber-500 via-orange-600 to-red-700', desc: 'Protect your bed and destroy enemy beds across floating sky islands. Collect emeralds and upgrade your gear!' },
+            { id: 'tycoon', title: 'Mega Factory Tycoon', creator: 'Blueberry Studios', verified: true, playing: '64.1K', visits: '3.2B', rating: '96%', genre: 'Tycoon', icon: '🏭', color: 'from-emerald-500 via-green-600 to-teal-800', desc: 'Step on glowing neon pads to build droppers, upgraders, and unlock the mega skybase!' },
+            { id: 'studio', title: 'Classic Baseplate (2008)', creator: 'Roblox', verified: true, playing: '51.9K', visits: '12.4B', rating: '97%', genre: 'Building', icon: '🧱', color: 'from-slate-600 via-zinc-700 to-slate-900', desc: 'Original Roblox studded green baseplate with Classic Trowel building, Linked Sword, and SpawnLocation.' },
+            { id: 'disaster', title: 'Natural Disaster Survival', creator: 'Stickmasterluke', verified: true, playing: '88.5K', visits: '4.6B', rating: '95%', genre: 'Survival', icon: '🌪️', color: 'from-orange-500 via-red-600 to-rose-800', desc: 'Quickly run around the island to collect golden coins and survive!' }
+        ];
+
+        window.setRobloxNav = function(view, worldId) {
+            state.robloxView = view;
+            if (worldId) {
+                state.robloxWorld = worldId;
+                state.robloxDetailId = worldId;
+            }
+            renderViewport();
+        };
+
+        window.openRobloxDetail = function(expId) {
+            state.robloxDetailId = expId;
+            state.robloxWorld = expId;
+            state.robloxView = 'detail';
+            renderViewport();
+        };
+
+        window.updateRobloxAvatar = function(key, val) {
+            state.robloxAvatar[key] = val;
+            renderViewport();
+        };
+
+        window.sendRobloxChat = function() {
+            const inp = document.getElementById('roblox-chat-input');
+            if (!inp || !inp.value.trim()) return;
+            state.robloxChat.push({ user: 'BlueberryPlayer', text: inp.value.trim(), color: 'text-emerald-300' });
+            if (state.robloxChat.length > 14) state.robloxChat.shift();
+            inp.value = '';
+            const box = document.getElementById('roblox-chat-messages');
+            if (box) {
+                box.innerHTML = state.robloxChat.map(m => `<div class="leading-snug drop-shadow"><span class="font-bold ${m.color || 'text-sky-300'}">[${escapeHtml(m.user)}]:</span> <span class="text-white">${escapeHtml(m.text)}</span></div>`).join('');
+                box.scrollTop = box.scrollHeight;
+            }
+        };
+
+        function renderRobloxView(vp) {
+            const view = state.robloxView;
+            const curExp = ROBLOX_EXPERIENCES.find(e => e.id === (state.robloxDetailId || state.robloxWorld)) || ROBLOX_EXPERIENCES[0];
+            const filteredExps = ROBLOX_EXPERIENCES.filter(e =>
+                !state.robloxSearch.trim() ||
+                e.title.toLowerCase().includes(state.robloxSearch.toLowerCase()) ||
+                e.creator.toLowerCase().includes(state.robloxSearch.toLowerCase()) ||
+                e.genre.toLowerCase().includes(state.robloxSearch.toLowerCase())
+            );
+
+            vp.innerHTML = `
+                <div class="flex-1 flex flex-col bg-[#111216] text-white min-h-0 overflow-y-auto font-sans">
+                    <!-- ROBLOX.COM TOP NAV (#191b1f) -->
+                    <div class="flex items-center justify-between px-3 sm:px-5 h-12 bg-[#191b1f] border-b border-[#2b2d33] sticky top-0 z-30 shrink-0 gap-3">
+                        <div class="flex items-center gap-3 sm:gap-5">
+                            <button type="button" onclick="setRobloxNav('discover')" class="flex items-center gap-2 cursor-pointer group">
+                                <span class="w-7 h-7 rounded-[4px] bg-white flex items-center justify-center shadow transform -rotate-12 group-hover:rotate-0 transition-transform">
+                                    <span class="w-2.5 h-2.5 bg-[#191b1f] rounded-[1px]"></span>
+                                </span>
+                                <span class="font-black text-base tracking-tight hidden sm:inline">ROBLOX</span>
+                            </button>
+                            <nav class="flex items-center gap-1 sm:gap-3 text-xs sm:text-[13px] font-bold">
+                                <button type="button" onclick="setRobloxNav('discover')" class="px-2.5 py-2 border-b-2 cursor-pointer ${view === 'discover' || view === 'detail' ? 'border-white text-white' : 'border-transparent text-zinc-300 hover:text-white'}">Charts</button>
+                                <button type="button" onclick="setRobloxNav('marketplace')" class="px-2.5 py-2 border-b-2 cursor-pointer ${view === 'marketplace' ? 'border-white text-white' : 'border-transparent text-zinc-300 hover:text-white'}">Marketplace</button>
+                                <button type="button" onclick="setRobloxNav('avatar')" class="px-2.5 py-2 border-b-2 cursor-pointer ${view === 'avatar' ? 'border-white text-white' : 'border-transparent text-zinc-300 hover:text-white'}">Avatar</button>
+                                <button type="button" onclick="setRobloxNav('play', 'studio')" class="px-2.5 py-2 border-b-2 border-transparent text-zinc-300 hover:text-white cursor-pointer hidden md:inline">Create</button>
+                                <button type="button" onclick="state.robloxRobux += 100; showToast('+100 Robux'); renderViewport();" class="px-2.5 py-2 border-b-2 border-transparent text-zinc-300 hover:text-white cursor-pointer hidden lg:inline">Robux</button>
+                            </nav>
+                        </div>
+
+                        <div class="hidden sm:flex items-center flex-1 max-w-xs bg-[#111216] border border-[#393b42] rounded-lg px-2.5 py-1">
+                            <span class="text-zinc-400 text-xs mr-2">🔍</span>
+                            <input type="text" value="${escapeHtml(state.robloxSearch)}" oninput="state.robloxSearch=this.value; renderViewport();" placeholder="Search Experiences"
+                                class="w-full bg-transparent text-xs text-white placeholder-zinc-400 focus:outline-none" />
+                        </div>
+
+                        <div class="flex items-center gap-2.5 text-xs font-bold shrink-0">
+                            <button type="button" onclick="setRobloxNav('avatar')" class="hidden md:flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-zinc-800 cursor-pointer">
+                                <span class="w-6 h-6 rounded-full bg-zinc-700 border border-zinc-500 flex items-center justify-center text-[11px]">😀</span>
+                                <span class="text-zinc-100">BlueberryPlayer</span>
+                                <span class="px-1 rounded bg-zinc-700 text-[9px] text-zinc-300">13+</span>
+                            </button>
+                            <button type="button" onclick="state.robloxRobux += 100; showToast('+100 Free Robux Claimed!'); renderViewport();"
+                                class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#23252a] hover:bg-zinc-700 border border-zinc-700 text-white cursor-pointer">
+                                <span class="text-amber-400 font-black">⏣</span>
+                                <span>${state.robloxRobux.toLocaleString()}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    ${view === 'play' ? `
+                        <div class="flex-1 flex flex-col relative min-h-[480px] select-none overflow-hidden">
+                            <div id="roblox-3d-viewport" class="flex-1 w-full h-full relative overflow-hidden bg-sky-900"></div>
+
+                            <!-- CoreGui Top-Left -->
+                            <div class="absolute top-3 left-3 flex items-center gap-1.5 z-20">
+                                <button type="button" id="rbx-esc-btn" title="Roblox Menu (ESC)"
+                                    class="w-9 h-9 rounded-full bg-[#121316]/80 hover:bg-[#121316] backdrop-blur-md border border-white/15 flex items-center justify-center shadow-lg cursor-pointer">
+                                    <span class="w-4 h-4 rounded-[2px] bg-white flex items-center justify-center transform -rotate-12">
+                                        <span class="w-1.5 h-1.5 bg-[#121316]"></span>
+                                    </span>
+                                </button>
+                                <div class="h-9 px-2 rounded-full bg-[#121316]/80 backdrop-blur-md border border-white/15 flex items-center gap-1 shadow-lg">
+                                    <button type="button" id="rbx-toggle-chat" class="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center text-xs cursor-pointer">💬</button>
+                                    <button type="button" id="rbx-toggle-lb" class="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center text-xs cursor-pointer">📋</button>
+                                    <button type="button" id="rbx-shiftlock-btn" class="px-2.5 h-7 rounded-full text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">🎯 Shift Lock: OFF</button>
+                                    <button type="button" onclick="setRobloxNav('discover')" class="px-2.5 h-7 rounded-full bg-rose-600/85 hover:bg-rose-500 text-[11px] font-bold text-white cursor-pointer">Leave</button>
+                                </div>
+                            </div>
+
+                            <!-- CoreGui Chat -->
+                            <div id="rbx-chat-box" class="${state.robloxChatOpen ? 'flex' : 'hidden'} flex-col absolute top-14 left-3 w-72 sm:w-80 rounded-lg bg-[#121316]/65 backdrop-blur-xs border border-white/10 p-2 text-xs z-10">
+                                <div id="roblox-chat-messages" class="max-h-28 overflow-y-auto space-y-1 mb-1.5 pr-1">
+                                    ${state.robloxChat.map(m => `<div class="leading-snug drop-shadow"><span class="font-bold ${m.color || 'text-sky-300'}">[${escapeHtml(m.user)}]:</span> <span class="text-white">${escapeHtml(m.text)}</span></div>`).join('')}
+                                </div>
+                                <form onsubmit="event.preventDefault(); sendRobloxChat();" class="flex items-center bg-[#121316]/80 rounded px-2 py-1 border border-white/10">
+                                    <input id="roblox-chat-input" type="text" placeholder="To chat click here or press '/' key"
+                                        class="flex-1 bg-transparent text-[11px] text-white placeholder-zinc-400 focus:outline-none" />
+                                    <button type="submit" class="text-[11px] font-bold text-sky-300 hover:text-white pl-2 cursor-pointer">Send</button>
+                                </form>
+                            </div>
+
+                            <!-- CoreGui Leaderboard -->
+                            <div id="rbx-lb-box" class="${state.robloxLeaderboardOpen ? 'block' : 'hidden'} absolute top-3 right-3 w-52 rounded-lg bg-[#121316]/75 backdrop-blur-md border border-white/10 overflow-hidden text-[11px] z-10 shadow-xl">
+                                <div class="px-2.5 py-1.5 bg-white/5 border-b border-white/10 flex justify-between font-bold text-zinc-300">
+                                    <span>Players</span><span>Robux</span>
+                                </div>
+                                <div class="divide-y divide-white/5">
+                                    <div class="px-2.5 py-1.5 flex items-center justify-between bg-white/5 font-bold text-white">
+                                        <span class="flex items-center gap-1.5"><span class="text-amber-400">ℙ</span> BlueberryPlayer</span>
+                                        <span id="rbx-lb-robux" class="text-emerald-300 font-mono">${state.robloxRobux}</span>
+                                    </div>
+                                    <div class="px-2.5 py-1.5 flex items-center justify-between text-zinc-300">
+                                        <span class="flex items-center gap-1.5"><span class="text-red-400">🔨</span> Builderman</span>
+                                        <span class="font-mono">99,999</span>
+                                    </div>
+                                    <div class="px-2.5 py-1.5 flex items-center justify-between text-zinc-300">
+                                        <span class="flex items-center gap-1.5"><span>👤</span> Shedletsky</span>
+                                        <span class="font-mono">14,250</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ESC Modal -->
+                            <div id="rbx-esc-modal" class="hidden absolute inset-0 bg-[#111216]/80 backdrop-blur-md z-30 flex items-center justify-center p-4">
+                                <div class="w-full max-w-md rounded-xl bg-[#191b1f] border border-zinc-700 overflow-hidden shadow-2xl">
+                                    <div class="flex items-center justify-between px-4 py-3 bg-[#23252a] border-b border-zinc-700">
+                                        <span class="font-black text-sm">ROBLOX MENU — ${escapeHtml(curExp.title)}</span>
+                                        <button type="button" id="rbx-esc-close" class="px-2 py-0.5 rounded bg-zinc-700 text-xs font-bold cursor-pointer">ESC</button>
+                                    </div>
+                                    <div class="p-4 space-y-3 text-xs">
+                                        <div class="flex items-center justify-between bg-[#111216] p-3 rounded-lg border border-zinc-800">
+                                            <span class="font-bold text-zinc-300">Camera Sensitivity</span>
+                                            <input id="rbx-cam-sens" type="range" min="3" max="20" value="9" class="w-36 accent-white cursor-pointer" />
+                                        </div>
+                                        <div class="grid grid-cols-3 gap-2 pt-2">
+                                            <button type="button" id="rbx-resume-btn" class="py-2.5 rounded-lg bg-white text-black hover:bg-zinc-200 font-extrabold cursor-pointer">Resume</button>
+                                            <button type="button" id="rbx-respawn-btn" class="py-2.5 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-white font-bold cursor-pointer">Reset (R)</button>
+                                            <button type="button" onclick="setRobloxNav('discover')" class="py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer">Leave</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Bottom Backpack Hotbar -->
+                            <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-end gap-1.5 z-20">
+                                <button type="button" id="rbx-tool-1" class="w-14 h-14 rounded-lg bg-[#121316]/85 backdrop-blur-md border-2 border-white flex flex-col items-center justify-between p-1 shadow-lg cursor-pointer">
+                                    <span class="self-start text-[10px] font-bold text-zinc-300 leading-none">1</span>
+                                    <span class="text-lg leading-none">🗡️</span>
+                                    <span class="text-[9px] font-bold text-white">Sword</span>
+                                </button>
+                                <button type="button" id="rbx-tool-2" class="w-14 h-14 rounded-lg bg-[#121316]/85 backdrop-blur-md border border-white/20 flex flex-col items-center justify-between p-1 shadow-lg cursor-pointer">
+                                    <span class="self-start text-[10px] font-bold text-zinc-400 leading-none">2</span>
+                                    <span class="text-lg leading-none">🧱</span>
+                                    <span class="text-[9px] font-bold text-zinc-200">Trowel</span>
+                                </button>
+                                <button type="button" id="rbx-tool-3" class="w-14 h-14 rounded-lg bg-[#121316]/85 backdrop-blur-md border border-white/20 flex flex-col items-center justify-between p-1 shadow-lg cursor-pointer">
+                                    <span class="self-start text-[10px] font-bold text-zinc-400 leading-none">3</span>
+                                    <span class="text-lg leading-none">🥤</span>
+                                    <span class="text-[9px] font-bold text-zinc-200">BloxyCola</span>
+                                </button>
+                                <button type="button" id="rbx-jump-btn" class="h-14 px-4 rounded-lg bg-[#00b06f]/90 hover:bg-[#00c87e] border border-emerald-300/40 flex flex-col items-center justify-center shadow-lg cursor-pointer">
+                                    <span class="text-sm font-black">⬆️ JUMP</span>
+                                    <span class="text-[9px] font-bold text-emerald-100">SPACE</span>
+                                </button>
+                            </div>
+                        </div>
+                    ` : `
+                        <div class="flex-1 flex min-h-0">
+                            <aside class="hidden md:flex flex-col w-48 bg-[#191b1f] border-r border-[#2b2d33] p-2.5 space-y-0.5 text-[13px] font-semibold text-zinc-300 shrink-0">
+                                <button type="button" onclick="setRobloxNav('avatar')" class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-zinc-800 text-white font-bold text-left cursor-pointer">
+                                    <span class="w-6 h-6 rounded-full bg-zinc-700 flex items-center justify-center text-xs">😀</span>
+                                    <span class="truncate">BlueberryPlayer</span>
+                                </button>
+                                <div class="border-t border-zinc-800 my-1.5"></div>
+                                <button type="button" onclick="setRobloxNav('discover')" class="flex items-center gap-3 px-3 py-2 rounded-lg text-left cursor-pointer ${view === 'discover' ? 'bg-[#2b2d33] text-white' : 'hover:bg-zinc-800'}">🏠 Home</button>
+                                <button type="button" onclick="setRobloxNav('avatar')" class="flex items-center gap-3 px-3 py-2 rounded-lg text-left cursor-pointer ${view === 'avatar' ? 'bg-[#2b2d33] text-white' : 'hover:bg-zinc-800'}">👤 Profile</button>
+                                <button type="button" onclick="showToast('Messages: 0 unread'); " class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-zinc-800 text-left cursor-pointer">✉️ Messages</button>
+                                <button type="button" onclick="setRobloxNav('discover')" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-zinc-800 text-left cursor-pointer">👥 Connections</button>
+                                <button type="button" onclick="setRobloxNav('avatar')" class="flex items-center gap-3 px-3 py-2 rounded-lg text-left cursor-pointer ${view === 'avatar' ? 'bg-[#2b2d33] text-white' : 'hover:bg-zinc-800'}">👕 Avatar</button>
+                                <button type="button" onclick="setRobloxNav('marketplace')" class="flex items-center gap-3 px-3 py-2 rounded-lg text-left cursor-pointer ${view === 'marketplace' ? 'bg-[#2b2d33] text-white' : 'hover:bg-zinc-800'}">🎒 Inventory</button>
+                                <button type="button" onclick="showToast('Trade System Ready');" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-zinc-800 text-left cursor-pointer">🔄 Trade</button>
+                                <button type="button" onclick="showToast('Blueberry Creators Group');" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-zinc-800 text-left cursor-pointer">🛡️ Communities</button>
+                                <button type="button" onclick="setRobloxNav('play', 'brookhaven')" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-zinc-800 text-left cursor-pointer">🏡 Brookhaven</button>
+                                <button type="button" onclick="setRobloxNav('play', 'tower')" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-zinc-800 text-left cursor-pointer">🗼 Tower of Hell</button>
+                                <button type="button" onclick="setRobloxNav('play', 'bedwars')" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-zinc-800 text-left cursor-pointer">⚔️ BedWars</button>
+                                <div class="pt-3 px-2">
+                                    <button type="button" onclick="setRobloxNav('play', 'brookhaven')" class="w-full py-2 rounded-lg bg-[#00b06f] hover:bg-[#00c87e] text-white text-xs font-extrabold cursor-pointer">▶ Quick Play</button>
+                                </div>
+                            </aside>
+
+                            <div class="flex-1 overflow-y-auto p-4 sm:p-6">
+                                ${view === 'detail' ? `
+                                    <div class="max-w-5xl mx-auto space-y-6">
+                                        <button type="button" onclick="setRobloxNav('discover')" class="text-xs font-bold text-zinc-400 hover:text-white cursor-pointer">← Back to Discover</button>
+                                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-[#191b1f] border border-[#2b2d33] rounded-xl p-5">
+                                            <div class="lg:col-span-7 aspect-video rounded-lg bg-gradient-to-br ${curExp.color} flex flex-col items-center justify-center relative">
+                                                <span class="text-7xl">${curExp.icon}</span>
+                                                <span class="mt-3 px-3 py-1 rounded-full bg-black/45 text-xs font-bold">3D Studs & CoreGui Enabled</span>
+                                            </div>
+                                            <div class="lg:col-span-5 flex flex-col justify-between space-y-4">
+                                                <div>
+                                                    <h1 class="text-2xl font-extrabold text-white">${escapeHtml(curExp.title)}</h1>
+                                                    <div class="text-xs text-zinc-400 mt-1 flex items-center gap-1">
+                                                        <span>By</span><span class="text-sky-400 font-bold">${escapeHtml(curExp.creator)}</span>
+                                                        <span class="w-4 h-4 rounded-full bg-blue-500 text-white inline-flex items-center justify-center text-[9px] font-black">✓</span>
+                                                    </div>
+                                                    <p class="text-xs text-zinc-300 mt-3 leading-relaxed">${escapeHtml(curExp.desc)}</p>
+                                                </div>
+                                                <div class="space-y-3">
+                                                    <button type="button" onclick="setRobloxNav('play', '${curExp.id}')"
+                                                        class="w-full py-3.5 rounded-lg bg-[#00b06f] hover:bg-[#00c87e] text-white font-black text-xl flex items-center justify-center shadow-lg cursor-pointer">▶</button>
+                                                    <div class="grid grid-cols-3 gap-2 pt-2 border-t border-zinc-800 text-center">
+                                                        <div><div class="text-[10px] uppercase text-zinc-400 font-bold">Active</div><div class="text-sm font-extrabold">${curExp.playing}</div></div>
+                                                        <div><div class="text-[10px] uppercase text-zinc-400 font-bold">Visits</div><div class="text-sm font-extrabold">${curExp.visits}</div></div>
+                                                        <div><div class="text-[10px] uppercase text-zinc-400 font-bold">Rating</div><div class="text-sm font-extrabold text-emerald-400">👍 ${curExp.rating}</div></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ` : view === 'avatar' ? `
+                                    <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div class="rounded-xl bg-[#191b1f] border border-[#2b2d33] p-4 flex flex-col items-center">
+                                            <div class="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">R6 Character Renderer</div>
+                                            <div id="roblox-avatar-canvas-wrap" class="w-full h-72 rounded-lg overflow-hidden bg-[#111216] border border-zinc-800"></div>
+                                            <button type="button" onclick="setRobloxNav('play')" class="mt-4 w-full py-3 rounded-lg bg-[#00b06f] hover:bg-[#00c87e] font-extrabold text-sm cursor-pointer">▶ Join Experience</button>
+                                        </div>
+                                        <div class="rounded-xl bg-[#191b1f] border border-[#2b2d33] p-5 space-y-4">
+                                            <h2 class="text-lg font-extrabold">Avatar Customizer</h2>
+                                            <div>
+                                                <div class="text-xs font-bold text-zinc-400 mb-1.5">Skin Tone</div>
+                                                <div class="flex gap-2">
+                                                    ${['#facc15', '#fed7aa', '#d97706', '#78350f', '#93c5fd'].map(c => `<button type="button" onclick="updateRobloxAvatar('skin', '${c}')" class="w-8 h-8 rounded-lg border-2 cursor-pointer ${state.robloxAvatar.skin === c ? 'border-white scale-110' : 'border-zinc-700'}" style="background:${c}"></button>`).join('')}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <div class="text-xs font-bold text-zinc-400 mb-1.5">Shirt Color</div>
+                                                <div class="flex gap-2">
+                                                    ${['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#18181b'].map(c => `<button type="button" onclick="updateRobloxAvatar('shirt', '${c}')" class="w-8 h-8 rounded-lg border-2 cursor-pointer ${state.robloxAvatar.shirt === c ? 'border-white scale-110' : 'border-zinc-700'}" style="background:${c}"></button>`).join('')}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <div class="text-xs font-bold text-zinc-400 mb-1.5">Pants Color</div>
+                                                <div class="flex gap-2">
+                                                    ${['#16a34a', '#1d4ed8', '#3f3f46', '#ca8a04', '#be123c'].map(c => `<button type="button" onclick="updateRobloxAvatar('pants', '${c}')" class="w-8 h-8 rounded-lg border-2 cursor-pointer ${state.robloxAvatar.pants === c ? 'border-white scale-110' : 'border-zinc-700'}" style="background:${c}"></button>`).join('')}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <div class="text-xs font-bold text-zinc-400 mb-1.5">Hat Accessories</div>
+                                                <div class="flex flex-wrap gap-2">
+                                                    <button type="button" onclick="updateRobloxAvatar('hat', 'crown')" class="px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${state.robloxAvatar.hat === 'crown' ? 'bg-blue-600 border-blue-400' : 'bg-zinc-800 border-zinc-700'}">👑 Domino Crown</button>
+                                                    <button type="button" onclick="updateRobloxAvatar('hat', 'valk')" class="px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${state.robloxAvatar.hat === 'valk' ? 'bg-blue-600 border-blue-400' : 'bg-zinc-800 border-zinc-700'}">🪽 Emerald Valkyrie</button>
+                                                    <button type="button" onclick="updateRobloxAvatar('hat', 'none')" class="px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${state.robloxAvatar.hat === 'none' ? 'bg-blue-600 border-blue-400' : 'bg-zinc-800 border-zinc-700'}">None</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ` : view === 'marketplace' ? `
+                                    <div class="max-w-5xl mx-auto space-y-4">
+                                        <h2 class="text-lg font-extrabold">Avatar Shop & Gear</h2>
+                                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                                            ${[
+                                                { name: 'Domino Crown', price: 'Owned', key: 'hat', val: 'crown', icon: '👑' },
+                                                { name: 'Emerald Valkyrie', price: 'Owned', key: 'hat', val: 'valk', icon: '🪽' },
+                                                { name: 'Linked Sword', price: 'Slot [1]', key: 'tool', val: 'sword', icon: '🗡️' },
+                                                { name: 'Classic Trowel', price: 'Slot [2]', key: 'tool', val: 'build', icon: '🧱' }
+                                            ].map(item => `
+                                                <div class="rounded-xl bg-[#191b1f] border border-[#2b2d33] p-4 flex flex-col items-center text-center">
+                                                    <div class="text-4xl mb-2">${item.icon}</div>
+                                                    <div class="text-xs font-bold">${item.name}</div>
+                                                    <div class="text-[11px] text-emerald-400 mt-1">${item.price}</div>
+                                                    <button type="button" onclick="updateRobloxAvatar('${item.key}', '${item.val}'); showToast('Equipped ${item.name}!');" class="mt-3 w-full py-1.5 rounded-lg bg-white text-black hover:bg-zinc-200 text-xs font-extrabold cursor-pointer">Equip</button>
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                ` : `
+                                    <div class="max-w-6xl mx-auto space-y-6">
+                                        <div>
+                                            <div class="flex items-center justify-between mb-2.5">
+                                                <h2 class="text-sm font-extrabold text-white">Friends (4)</h2>
+                                                <span class="text-xs text-zinc-400">Online & In Experience</span>
+                                            </div>
+                                            <div class="flex items-center gap-4 overflow-x-auto no-scrollbar pb-1">
+                                                ${[
+                                                    { name: 'Builderman', status: 'In Studio', badge: 'bg-emerald-500', face: '👷' },
+                                                    { name: 'Shedletsky', status: 'In BedWars', badge: 'bg-emerald-500', face: '😎' },
+                                                    { name: 'Guest_1337', status: 'In Brookhaven', badge: 'bg-emerald-500', face: '🧢' },
+                                                    { name: 'Roblox', status: 'Online', badge: 'bg-sky-500', face: '🤖' }
+                                                ].map(f => `
+                                                    <div onclick="setRobloxNav('play', 'brookhaven')" class="flex flex-col items-center shrink-0 cursor-pointer group">
+                                                        <div class="w-14 h-14 rounded-full bg-[#191b1f] border border-zinc-700 group-hover:border-white flex items-center justify-center text-2xl relative">
+                                                            <span>${f.face}</span>
+                                                            <span class="w-3.5 h-3.5 rounded-full ${f.badge} border-2 border-[#111216] absolute bottom-0 right-0"></span>
+                                                        </div>
+                                                        <span class="text-[11px] font-bold text-zinc-200 mt-1">${f.name}</span>
+                                                        <span class="text-[10px] text-emerald-400">${f.status}</span>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <div class="flex items-center justify-between mb-3">
+                                                <h2 class="text-base font-extrabold text-white">Recommended For You</h2>
+                                                <span class="text-xs text-zinc-400">Click any tile for details or ▶ Play</span>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                                ${filteredExps.map(exp => `
+                                                    <div class="group rounded-xl bg-[#191b1f] border border-[#2b2d33] hover:border-zinc-500 overflow-hidden flex flex-col transition-all">
+                                                        <div onclick="openRobloxDetail('${exp.id}')" class="aspect-video bg-gradient-to-br ${exp.color} flex items-center justify-center text-5xl cursor-pointer relative overflow-hidden">
+                                                            <span class="group-hover:scale-110 transition-transform">${exp.icon}</span>
+                                                            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/55 text-[10px] font-bold">${exp.genre}</span>
+                                                        </div>
+                                                        <div class="p-3 flex-1 flex flex-col justify-between">
+                                                            <div onclick="openRobloxDetail('${exp.id}')" class="cursor-pointer">
+                                                                <div class="font-extrabold text-sm text-white truncate group-hover:underline">${escapeHtml(exp.title)}</div>
+                                                                <div class="text-[11px] text-zinc-400 mt-0.5 flex items-center gap-1">
+                                                                    <span>${escapeHtml(exp.creator)}</span>
+                                                                    <span class="w-3.5 h-3.5 rounded-full bg-blue-500 text-white inline-flex items-center justify-center text-[8px] font-black">✓</span>
+                                                                </div>
+                                                            </div>
+                                                            <div class="mt-3 pt-2 border-t border-zinc-800 flex items-center justify-between">
+                                                                <div class="text-[11px] font-bold text-zinc-400">👍 ${exp.rating} &nbsp; 👤 ${exp.playing}</div>
+                                                                <button type="button" onclick="setRobloxNav('play', '${exp.id}')" class="px-3.5 py-1 rounded-md bg-[#00b06f] hover:bg-[#00c87e] text-white text-xs font-black cursor-pointer">▶ Play</button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        </div>
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+                    `}
+                </div>
+            `;
+
+            if (view === 'avatar') mountRobloxThreeScene('roblox-avatar-canvas-wrap', true);
+            else if (view === 'play') mountRobloxThreeScene('roblox-3d-viewport', false);
+        }
+
+        function mountRobloxThreeScene(containerId, avatarOnly) {
+            const container = document.getElementById(containerId);
+            if (!container || !window.THREE) return;
+
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(avatarOnly ? 0x111216 : 0x7dd3fc);
+            if (!avatarOnly) scene.fog = new THREE.FogExp2(0x7dd3fc, 0.006);
+
+            const camera = new THREE.PerspectiveCamera(60, Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1), 0.1, 500);
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.domElement.style.touchAction = 'none';
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+
+            scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 0.85));
+            const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+            sun.position.set(30, 50, 25);
+            sun.castShadow = true;
+            scene.add(sun);
+
+            function makeStudTexture(hexColor, repeatStuds = true) {
+                const c = document.createElement('canvas');
+                c.width = 64; c.height = 64;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = hexColor;
+                ctx.fillRect(0, 0, 64, 64);
+                ctx.strokeStyle = 'rgba(0,0,0,0.14)';
+                ctx.strokeRect(0, 0, 64, 64);
+                ctx.fillStyle = 'rgba(255,255,255,0.22)';
+                ctx.beginPath(); ctx.arc(32, 32, 14, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 2; ctx.stroke();
+                const tex = new THREE.CanvasTexture(c);
+                if (repeatStuds) { tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; }
+                return tex;
+            }
+
+            function makeFaceTexture(skinHex) {
+                const c = document.createElement('canvas');
+                c.width = 128; c.height = 128;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = skinHex;
+                ctx.fillRect(0, 0, 128, 128);
+                ctx.fillStyle = '#111827';
+                ctx.beginPath(); ctx.arc(44, 50, 7, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(84, 50, 7, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#111827'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.arc(64, 66, 22, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+                return new THREE.CanvasTexture(c);
+            }
+
+            function makeNameplateSprite(nameText) {
+                const c = document.createElement('canvas');
+                c.width = 256; c.height = 72;
+                const ctx = c.getContext('2d');
+                ctx.font = 'bold 21px Inter, sans-serif';
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = 'rgba(0,0,0,0.85)';
+                ctx.shadowBlur = 4;
+                ctx.textAlign = 'center';
+                ctx.fillText(nameText, 128, 24);
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+                ctx.fillRect(58, 42, 140, 10);
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(60, 44, 136, 6);
+                const tex = new THREE.CanvasTexture(c);
+                const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+                sprite.scale.set(3.8, 1.05, 1);
+                return sprite;
+            }
+
+            // Build R6 Character
+            const player = new THREE.Group();
+            const skinMat = new THREE.MeshStandardMaterial({ color: state.robloxAvatar.skin });
+            const shirtMat = new THREE.MeshStandardMaterial({ color: state.robloxAvatar.shirt });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: state.robloxAvatar.pants });
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 1), shirtMat);
+            torso.position.y = 3; torso.castShadow = true; player.add(torso);
+
+            const faceTex = makeFaceTexture(state.robloxAvatar.skin);
+            const headMats = [skinMat, skinMat, skinMat, skinMat, new THREE.MeshStandardMaterial({ map: faceTex }), skinMat];
+            const head = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), headMats);
+            head.position.y = 4.65; head.castShadow = true; player.add(head);
+
+            if (state.robloxAvatar.hat === 'crown') {
+                const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.65, 0.5, 6), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.2 }));
+                crown.position.y = 5.45; player.add(crown);
+            } else if (state.robloxAvatar.hat === 'valk') {
+                const valk = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 1.3), new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.5, roughness: 0.2 }));
+                valk.position.y = 5.4; player.add(valk);
+            }
+
+            const leftArm = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), skinMat);
+            leftArm.position.set(-1.55, 3, 0); leftArm.castShadow = true; player.add(leftArm);
+
+            const rightArm = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), skinMat);
+            rightArm.position.set(1.55, 3, 0); rightArm.castShadow = true; player.add(rightArm);
+
+            const sword = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 2.6), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.2 }));
+            sword.position.set(0, -0.8, 1.2);
+            rightArm.add(sword);
+
+            const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), pantsMat);
+            leftLeg.position.set(-0.52, 1, 0); leftLeg.castShadow = true; player.add(leftLeg);
+
+            const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), pantsMat);
+            rightLeg.position.set(0.52, 1, 0); rightLeg.castShadow = true; player.add(rightLeg);
+
+            if (!avatarOnly) {
+                const tag = makeNameplateSprite('BlueberryPlayer');
+                tag.position.set(0, 6.4, 0);
+                player.add(tag);
+            }
+            scene.add(player);
+
+            if (avatarOnly) {
+                camera.position.set(0, 3.6, 7.5);
+                camera.lookAt(0, 3.0, 0);
+                let frameId;
+                const spinLoop = () => {
+                    frameId = requestAnimationFrame(spinLoop);
+                    player.rotation.y += 0.015;
+                    renderer.render(scene, camera);
+                };
+                spinLoop();
+                activeCleanup = () => { cancelAnimationFrame(frameId); renderer.dispose(); };
+                return;
+            }
+
+            // World Ground & SpawnLocation
+            const worldType = state.robloxWorld;
+            const groundHex = worldType === 'brookhaven' ? '#4ade80' : worldType === 'disaster' ? '#eab308' : worldType === 'tycoon' ? '#334155' : '#22c55e';
+            const baseplateTex = makeStudTexture(groundHex, true);
+            baseplateTex.repeat.set(30, 30);
+            const ground = new THREE.Mesh(new THREE.BoxGeometry(100, 1, 100), new THREE.MeshStandardMaterial({ map: baseplateTex, roughness: 0.65 }));
+            ground.position.y = -0.5; ground.receiveShadow = true; scene.add(ground);
+
+            const spawnPad = new THREE.Mesh(new THREE.BoxGeometry(6, 0.12, 6), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+            spawnPad.position.set(0, 0.06, 0); scene.add(spawnPad);
+
+            const forceField = new THREE.Mesh(new THREE.SphereGeometry(3.8, 24, 18), new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.45 }));
+            forceField.position.set(0, 3, 0); player.add(forceField);
+            let ffTimer = 180;
+
+            const platforms = [{ x: 0, y: 0, z: 0, w: 100, d: 100 }];
+            const coins = [];
+
+            function addPlatform(x, y, z, w, h, d, hex) {
+                const tex = makeStudTexture(hex, true);
+                tex.repeat.set(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(d / 2)));
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ map: tex }));
+                mesh.position.set(x, y - h / 2, z);
+                mesh.castShadow = true; mesh.receiveShadow = true;
+                scene.add(mesh);
+                platforms.push({ x, y, z, w, d });
+            }
+
+            function spawnCoin(x, y, z) {
+                const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.25, 16), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.2 }));
+                coin.rotation.x = Math.PI / 2;
+                coin.position.set(x, y, z);
+                scene.add(coin);
+                coins.push(coin);
+            }
+
+            if (worldType === 'tower') {
+                const colors = ['#ec4899', '#8b5cf6', '#3b82f6', '#10b981', '#f59e0b', '#ef4444'];
+                for (let i = 1; i <= 14; i++) {
+                    const angle = i * 0.65;
+                    const px = Math.cos(angle) * 9;
+                    const pz = Math.sin(angle) * 9 - 12;
+                    const py = i * 2.2;
+                    addPlatform(px, py, pz, 5.5, 0.8, 5.5, colors[i % colors.length]);
+                    spawnCoin(px, py + 1.2, pz);
+                }
+            } else if (worldType === 'brookhaven') {
+                addPlatform(-14, 6, -16, 12, 6, 12, '#38bdf8');
+                addPlatform(15, 5, -18, 11, 5, 11, '#f43f5e');
+                for (let i = 0; i < 10; i++) spawnCoin((Math.random() - 0.5) * 40, 1.2, (Math.random() - 0.5) * 40);
+            } else if (worldType === 'bedwars') {
+                addPlatform(0, 2, -14, 7, 1, 7, '#f59e0b');
+                addPlatform(-14, 4, -24, 8, 1, 8, '#ef4444');
+                addPlatform(14, 4, -24, 8, 1, 8, '#3b82f6');
+                spawnCoin(0, 3.2, -14); spawnCoin(-14, 5.2, -24); spawnCoin(14, 5.2, -24);
+            } else {
+                for (let i = 1; i <= 8; i++) {
+                    addPlatform(0, i * 1.5, -i * 6, 6, 0.8, 4.5, '#10b981');
+                    spawnCoin(0, i * 1.5 + 1.2, -i * 6);
+                }
+            }
+
+            // Camera Orbit, Zoom, Shift Lock & Controls
+            let camYaw = 0, camPitch = 0.35, camDist = 13, shiftLock = false, sensitivity = 0.009;
+            let dragging = false, lastX = 0, lastY = 0;
+            let velY = 0, grounded = true, activeTool = 'sword', swordSwing = 0, speedBoostFrames = 0;
+            const keys = {};
+
+            const onPointerDown = (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; renderer.domElement.setPointerCapture?.(e.pointerId); };
+            const onPointerMove = (e) => {
+                if (!dragging) return;
+                camYaw -= (e.clientX - lastX) * sensitivity;
+                camPitch = Math.max(-0.2, Math.min(1.35, camPitch + (e.clientY - lastY) * sensitivity));
+                lastX = e.clientX; lastY = e.clientY;
+            };
+            const onPointerUp = () => { dragging = false; };
+            const onWheel = (e) => { e.preventDefault(); camDist = Math.max(0.8, Math.min(32, camDist + e.deltaY * 0.015)); };
+
+            renderer.domElement.addEventListener('pointerdown', onPointerDown);
+            renderer.domElement.addEventListener('pointermove', onPointerMove);
+            renderer.domElement.addEventListener('pointerup', onPointerUp);
+            renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+
+            const toggleShiftLock = () => {
+                shiftLock = !shiftLock;
+                const btn = document.getElementById('rbx-shiftlock-btn');
+                if (btn) btn.textContent = shiftLock ? '🎯 Shift Lock: ON' : '🎯 Shift Lock: OFF';
+            };
+
+            const placeStudioBlock = () => {
+                const bx = Math.round(player.position.x - Math.sin(player.rotation.y) * 4);
+                const bz = Math.round(player.position.z - Math.cos(player.rotation.y) * 4);
+                const by = Math.round(player.position.y + 1.5);
+                addPlatform(bx, by, bz, 3, 1.5, 3, '#3b82f6');
+                showToast('🧱 Placed 3D Studded Part!');
+            };
+
+            const selectTool = (tool) => {
+                activeTool = tool;
+                sword.visible = tool === 'sword';
+                ['1', '2', '3'].forEach((n, idx) => {
+                    const name = idx === 0 ? 'sword' : idx === 1 ? 'build' : 'cola';
+                    const el = document.getElementById('rbx-tool-' + n);
+                    if (el) el.className = 'w-14 h-14 rounded-lg bg-[#121316]/85 backdrop-blur-md flex flex-col items-center justify-between p-1 shadow-lg cursor-pointer ' + (tool === name ? 'border-2 border-white' : 'border border-white/20');
+                });
+            };
+
+            document.getElementById('rbx-tool-1')?.addEventListener('click', () => { selectTool('sword'); swordSwing = 12; });
+            document.getElementById('rbx-tool-2')?.addEventListener('click', () => { selectTool('build'); placeStudioBlock(); });
+            document.getElementById('rbx-tool-3')?.addEventListener('click', () => { selectTool('cola'); speedBoostFrames = 240; showToast('🥤 Bloxy Cola Speed Boost!'); });
+            document.getElementById('rbx-shiftlock-btn')?.addEventListener('click', toggleShiftLock);
+            document.getElementById('rbx-jump-btn')?.addEventListener('click', () => { if (grounded) { velY = 0.36; grounded = false; } });
+            document.getElementById('rbx-toggle-chat')?.addEventListener('click', () => {
+                state.robloxChatOpen = !state.robloxChatOpen;
+                document.getElementById('rbx-chat-box')?.classList.toggle('hidden', !state.robloxChatOpen);
+            });
+            document.getElementById('rbx-toggle-lb')?.addEventListener('click', () => {
+                state.robloxLeaderboardOpen = !state.robloxLeaderboardOpen;
+                document.getElementById('rbx-lb-box')?.classList.toggle('hidden', !state.robloxLeaderboardOpen);
+            });
+
+            const escModal = document.getElementById('rbx-esc-modal');
+            document.getElementById('rbx-esc-btn')?.addEventListener('click', () => escModal?.classList.remove('hidden'));
+            document.getElementById('rbx-esc-close')?.addEventListener('click', () => escModal?.classList.add('hidden'));
+            document.getElementById('rbx-resume-btn')?.addEventListener('click', () => escModal?.classList.add('hidden'));
+            document.getElementById('rbx-respawn-btn')?.addEventListener('click', () => { player.position.set(0, 2, 0); velY = 0; escModal?.classList.add('hidden'); });
+            document.getElementById('rbx-cam-sens')?.addEventListener('input', (e) => { sensitivity = Number(e.target.value) * 0.001; });
+
+            const onKeyDown = (e) => {
+                if (document.activeElement?.tagName === 'INPUT') return;
+                keys[e.code] = true;
+                if (e.code === 'Space' && grounded) { e.preventDefault(); velY = 0.36; grounded = false; }
+                if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') toggleShiftLock();
+                if (e.code === 'Escape') escModal?.classList.toggle('hidden');
+                if (e.code === 'Slash') { e.preventDefault(); document.getElementById('rbx-chat-box')?.classList.remove('hidden'); document.getElementById('roblox-chat-input')?.focus(); }
+                if (e.code === 'Digit1') { selectTool('sword'); swordSwing = 12; }
+                if (e.code === 'Digit2') { selectTool('build'); placeStudioBlock(); }
+                if (e.code === 'Digit3') { selectTool('cola'); speedBoostFrames = 240; }
+            };
+            const onKeyUp = (e) => { keys[e.code] = false; };
+            window.addEventListener('keydown', onKeyDown);
+            window.addEventListener('keyup', onKeyUp);
+
+            let walkCycle = 0, animId;
+            const animate = () => {
+                animId = requestAnimationFrame(animate);
+                if (keys['KeyQ']) camYaw += 0.035;
+                if (keys['KeyE']) camYaw -= 0.035;
+
+                if (ffTimer > 0) { ffTimer--; forceField.rotation.y += 0.04; if (ffTimer === 0) forceField.visible = false; }
+                if (speedBoostFrames > 0) speedBoostFrames--;
+
+                const speed = speedBoostFrames > 0 ? 0.34 : 0.19;
+                let fwd = 0, strafe = 0;
+                if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
+                if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
+                if (keys['KeyA'] || keys['ArrowLeft']) strafe -= 1;
+                if (keys['KeyD'] || keys['ArrowRight']) strafe += 1;
+
+                const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw);
+                const dx = (-sinY * fwd + cosY * strafe) * speed;
+                const dz = (-cosY * fwd - sinY * strafe) * speed;
+
+                if (dx !== 0 || dz !== 0) {
+                    player.position.x += dx;
+                    player.position.z += dz;
+                    if (!shiftLock) player.rotation.y = Math.atan2(-dx, -dz);
+                    walkCycle += 0.22;
+                    leftLeg.rotation.x = Math.sin(walkCycle) * 0.65;
+                    rightLeg.rotation.x = -Math.sin(walkCycle) * 0.65;
+                    leftArm.rotation.x = -Math.sin(walkCycle) * 0.55;
+                } else {
+                    leftLeg.rotation.x = 0; rightLeg.rotation.x = 0; leftArm.rotation.x = 0;
+                }
+                if (shiftLock) player.rotation.y = camYaw;
+
+                if (swordSwing > 0) { swordSwing--; rightArm.rotation.x = -Math.sin((12 - swordSwing) * 0.26) * 1.8; }
+                else rightArm.rotation.x = 0;
+
+                // Gravity & Platform Landing
+                velY -= 0.018;
+                player.position.y += velY;
+                grounded = false;
+                for (const p of platforms) {
+                    if (Math.abs(player.position.x - p.x) <= p.w / 2 + 0.7 &&
+                        Math.abs(player.position.z - p.z) <= p.d / 2 + 0.7 &&
+                        player.position.y <= p.y && player.position.y >= p.y - 1.2 && velY <= 0) {
+                        player.position.y = p.y;
+                        velY = 0;
+                        grounded = true;
+                        break;
+                    }
+                }
+                if (player.position.y < -25) { player.position.set(0, 2, 0); velY = 0; }
+
+                // Coins
+                for (let i = coins.length - 1; i >= 0; i--) {
+                    const c = coins[i];
+                    c.rotation.z += 0.05;
+                    if (c.position.distanceTo(player.position) < 2.6) {
+                        scene.remove(c);
+                        coins.splice(i, 1);
+                        state.robloxRobux += 25;
+                        const lb = document.getElementById('rbx-lb-robux');
+                        if (lb) lb.textContent = state.robloxRobux;
+                        showToast('+25 Robux Collected!');
+                    }
+                }
+
+                // Camera position
+                const targetY = player.position.y + 3.6;
+                const offsetX = shiftLock ? Math.cos(camYaw) * 1.4 : 0;
+                const offsetZ = shiftLock ? -Math.sin(camYaw) * 1.4 : 0;
+                if (camDist < 1.3) {
+                    head.visible = false;
+                    camera.position.set(player.position.x, player.position.y + 4.7, player.position.z);
+                    camera.lookAt(player.position.x - Math.sin(camYaw) * 10, player.position.y + 4.7 - Math.sin(camPitch) * 6, player.position.z - Math.cos(camYaw) * 10);
+                } else {
+                    head.visible = true;
+                    camera.position.set(
+                        player.position.x + offsetX + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+                        targetY + Math.sin(camPitch) * camDist,
+                        player.position.z + offsetZ + Math.cos(camYaw) * Math.cos(camPitch) * camDist
+                    );
+                    camera.lookAt(player.position.x + offsetX, targetY, player.position.z + offsetZ);
+                }
+
+                renderer.render(scene, camera);
+            };
+            animate();
+
+            activeCleanup = () => {
+                cancelAnimationFrame(animId);
+                window.removeEventListener('keydown', onKeyDown);
+                window.removeEventListener('keyup', onKeyUp);
+                renderer.dispose();
+            };
+        }
+
+        // ==========================================
+        // 6. CHESS.COM PRO (SOLID NEO SVG PIECES + GAME REVIEW + 100–3200 ELO)
+        // ==========================================
+        const chess = {
+            board: [],
+            turn: 'w',
+            selected: null,
+            legalMoves: [],
+            history: [],
+            botElo: 1200,
+            theme: 'green',
+            reviewMode: false,
+            reviewIndex: 0,
+            reviewData: [],
+            whiteTime: 600,
+            blackTime: 600
+        };
+
+        const PIECE_SVGS = {
+            wK: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><g fill="#ffffff" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/></g></svg>`,
+            wQ: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><g fill="#ffffff" stroke="#111827" stroke-width="2" stroke-linejoin="round"><circle cx="6" cy="12" r="2.2"/><circle cx="14" cy="9" r="2.2"/><circle cx="22.5" cy="8" r="2.2"/><circle cx="31" cy="9" r="2.2"/><circle cx="39" cy="12" r="2.2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/></g></svg>`,
+            wR: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><g fill="#ffffff" stroke="#111827" stroke-width="2" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/></g></svg>`,
+            wB: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><g fill="#ffffff" stroke="#111827" stroke-width="2" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/></g></svg>`,
+            wN: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><g fill="#ffffff" stroke="#111827" stroke-width="2" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10"/></g></svg>`,
+            wP: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#ffffff" stroke="#111827" stroke-width="2"/></svg>`,
+            bK: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><g fill="#18181b" stroke="#f8fafc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/></g></svg>`,
+            bQ: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><g fill="#18181b" stroke="#f8fafc" stroke-width="1.6" stroke-linejoin="round"><circle cx="6" cy="12" r="2.2"/><circle cx="14" cy="9" r="2.2"/><circle cx="22.5" cy="8" r="2.2"/><circle cx="31" cy="9" r="2.2"/><circle cx="39" cy="12" r="2.2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/></g></svg>`,
+            bR: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><g fill="#18181b" stroke="#f8fafc" stroke-width="1.6" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/></g></svg>`,
+            bB: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><g fill="#18181b" stroke="#f8fafc" stroke-width="1.6" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/></g></svg>`,
+            bN: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><g fill="#18181b" stroke="#f8fafc" stroke-width="1.6" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10"/></g></svg>`,
+            bP: `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 drop-shadow"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#18181b" stroke="#f8fafc" stroke-width="1.6"/></svg>`
+        };
+
+        function initChessBoard() {
+            chess.board = [
+                ['bR', 'bN', 'bB', 'bQ', 'bK', 'bB', 'bN', 'bR'],
+                ['bP', 'bP', 'bP', 'bP', 'bP', 'bP', 'bP', 'bP'],
+                [null, null, null, null, null, null, null, null],
+                [null, null, null, null, null, null, null, null],
+                [null, null, null, null, null, null, null, null],
+                [null, null, null, null, null, null, null, null],
+                ['wP', 'wP', 'wP', 'wP', 'wP', 'wP', 'wP', 'wP'],
+                ['wR', 'wN', 'wB', 'wQ', 'wK', 'wB', 'wN', 'wR']
+            ];
+            chess.turn = 'w';
+            chess.selected = null;
+            chess.legalMoves = [];
+            chess.history = [];
+            chess.reviewMode = false;
+            chess.whiteTime = 600;
+            chess.blackTime = 600;
+        }
+        initChessBoard();
+
+        function getPseudoMoves(b, r, c) {
+            const p = b[r][c];
+            if (!p) return [];
+            const color = p[0], type = p[1], moves = [];
+            const inB = (nr, nc) => nr >= 0 && nr < 8 && nc >= 0 && nc < 8;
+            const addSlide = (dirs) => {
+                for (const [dr, dc] of dirs) {
+                    let nr = r + dr, nc = c + dc;
+                    while (inB(nr, nc)) {
+                        if (!b[nr][nc]) moves.push([nr, nc]);
+                        else { if (b[nr][nc][0] !== color) moves.push([nr, nc]); break; }
+                        nr += dr; nc += dc;
+                    }
+                }
+            };
+            if (type === 'P') {
+                const dir = color === 'w' ? -1 : 1, start = color === 'w' ? 6 : 1;
+                if (inB(r + dir, c) && !b[r + dir][c]) {
+                    moves.push([r + dir, c]);
+                    if (r === start && !b[r + 2 * dir][c]) moves.push([r + 2 * dir, c]);
+                }
+                for (const dc of [-1, 1]) {
+                    if (inB(r + dir, c + dc) && b[r + dir][c + dc] && b[r + dir][c + dc][0] !== color) moves.push([r + dir, c + dc]);
+                }
+            } else if (type === 'N') {
+                for (const [dr, dc] of [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]]) {
+                    const nr = r + dr, nc = c + dc;
+                    if (inB(nr, nc) && (!b[nr][nc] || b[nr][nc][0] !== color)) moves.push([nr, nc]);
+                }
+            } else if (type === 'B') addSlide([[-1, -1], [-1, 1], [1, -1], [1, 1]]);
+            else if (type === 'R') addSlide([[-1, 0], [1, 0], [0, -1], [0, 1]]);
+            else if (type === 'Q') addSlide([[-1, -1], [-1, 1], [1, -1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]]);
+            else if (type === 'K') {
+                for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+                    if (dr === 0 && dc === 0) continue;
+                    const nr = r + dr, nc = c + dc;
+                    if (inB(nr, nc) && (!b[nr][nc] || b[nr][nc][0] !== color)) moves.push([nr, nc]);
+                }
+            }
+            return moves;
+        }
+
+        function evalBoardScore(b) {
+            const vals = { P: 1, N: 3, B: 3.2, R: 5, Q: 9, K: 0 };
+            let s = 0;
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                const p = b[r][c];
+                if (p) s += (p[0] === 'w' ? 1 : -1) * vals[p[1]];
+            }
+            return Math.round(s * 10) / 10;
+        }
+
+        window.setChessBotElo = function(elo) {
+            chess.botElo = Number(elo);
+            renderViewport();
+        };
+
+        window.setChessTheme = function(t) {
+            chess.theme = t;
+            renderViewport();
+        };
+
+        window.clickChessSquare = function(r, c) {
+            if (chess.reviewMode || chess.turn !== 'w') return;
+            if (chess.selected) {
+                const isLegal = chess.legalMoves.some(([mr, mc]) => mr === r && mc === c);
+                if (isLegal) {
+                    applyChessMove(chess.selected[0], chess.selected[1], r, c);
+                    chess.selected = null;
+                    chess.legalMoves = [];
+                    renderViewport();
+                    if (chess.turn === 'b') setTimeout(runChessBotMove, 320);
+                    return;
+                }
+            }
+            const p = chess.board[r][c];
+            if (p && p[0] === 'w') {
+                chess.selected = [r, c];
+                chess.legalMoves = getPseudoMoves(chess.board, r, c);
+            } else {
+                chess.selected = null;
+                chess.legalMoves = [];
+            }
+            renderViewport();
+        };
+
+        function applyChessMove(fr, fc, tr, tc) {
+            const piece = chess.board[fr][fc];
+            const captured = chess.board[tr][tc];
+            const files = 'abcdefgh';
+            let san = (piece[1] === 'P' ? '' : piece[1]) + (captured ? 'x' : '') + files[tc] + (8 - tr);
+            chess.board[tr][tc] = (piece === 'wP' && tr === 0) ? 'wQ' : ((piece === 'bP' && tr === 7) ? 'bQ' : piece);
+            chess.board[fr][fc] = null;
+            const evalAfter = evalBoardScore(chess.board);
+            chess.history.push({
+                san,
+                eval: evalAfter,
+                snapshot: chess.board.map(row => [...row]),
+                badge: captured ? '★ Great' : '✓ Good'
+            });
+            chess.turn = chess.turn === 'w' ? 'b' : 'w';
+        }
+
+        function runChessBotMove() {
+            const allMoves = [];
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                if (chess.board[r][c]?.[0] === 'b') {
+                    for (const [tr, tc] of getPseudoMoves(chess.board, r, c)) {
+                        const copy = chess.board.map(row => [...row]);
+                        copy[tr][tc] = copy[r][c];
+                        copy[r][c] = null;
+                        allMoves.push({ fr: r, fc: c, tr, tc, score: evalBoardScore(copy) });
+                    }
+                }
+            }
+            if (allMoves.length === 0) return;
+            allMoves.sort((a, b) => a.score - b.score);
+            const pick = chess.botElo <= 400
+                ? allMoves[Math.floor(Math.random() * allMoves.length)]
+                : (chess.botElo >= 2400 ? allMoves[0] : allMoves[Math.min(allMoves.length - 1, Math.floor(Math.random() * 3))]);
+            applyChessMove(pick.fr, pick.fc, pick.tr, pick.tc);
+            renderViewport();
+        }
+
+        window.startChessGameReview = function() {
+            if (chess.history.length === 0) return showToast('Play a few moves first to run Game Review!');
+            chess.reviewMode = true;
+            chess.reviewIndex = chess.history.length - 1;
+            renderViewport();
+        };
+
+        window.stepChessReview = function(delta) {
+            chess.reviewIndex = Math.max(0, Math.min(chess.history.length - 1, chess.reviewIndex + delta));
+            renderViewport();
+        };
+
+        function renderChessView(vp) {
+            const botName = chess.botElo <= 250 ? 'Martin (100)' : chess.botElo >= 3000 ? 'Maximum Engine (3200)' : `Coach Bot (${chess.botElo})`;
+            const displayBoard = chess.reviewMode && chess.history[chess.reviewIndex] ? chess.history[chess.reviewIndex].snapshot : chess.board;
+            const curEval = chess.reviewMode && chess.history[chess.reviewIndex] ? chess.history[chess.reviewIndex].eval : evalBoardScore(chess.board);
+            const whitePct = Math.max(8, Math.min(92, 50 + curEval * 5));
+
+            const palettes = {
+                green: ['#eeeed2', '#769656'],
+                brown: ['#f0d9b5', '#b58863'],
+                blue: ['#dee3e6', '#8ca2ad']
+            };
+            const [lightSq, darkSq] = palettes[chess.theme] || palettes.green;
+
+            vp.innerHTML = `
+                <div class="flex-1 bg-[#262421] text-white p-3 sm:p-5 overflow-y-auto">
+                    <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                        <!-- Left: Eval Bar + Board -->
+                        <div class="lg:col-span-7 flex flex-col gap-2">
+                            <div class="flex items-center justify-between bg-[#1e1d1a] px-3 py-2 rounded-xl border border-zinc-800">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-8 h-8 rounded-lg bg-zinc-800 flex items-center justify-center text-lg">🤖</span>
+                                    <div>
+                                        <div class="text-xs font-extrabold">${escapeHtml(botName)} <span class="ml-1 px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300">BLACK PIECES (TOP)</span></div>
+                                        <div class="text-[11px] text-zinc-400">Eval: ${curEval > 0 ? '+' + curEval : curEval}</div>
+                                    </div>
+                                </div>
+                                <div class="px-3 py-1 rounded bg-zinc-900 font-mono font-bold text-sm">10:00</div>
+                            </div>
+
+                            <div class="flex items-stretch gap-2">
+                                <!-- Eval Bar -->
+                                <div class="w-5 rounded-lg overflow-hidden bg-zinc-900 border border-zinc-700 flex flex-col justify-end">
+                                    <div class="bg-white transition-all duration-300" style="height:${whitePct}%"></div>
+                                </div>
+
+                                <!-- 8x8 Chessboard -->
+                                <div class="flex-1 aspect-square grid grid-cols-8 rounded-xl overflow-hidden shadow-2xl border-2 border-zinc-700">
+                                    ${displayBoard.map((row, r) => row.map((cell, c) => {
+                                        const isDark = (r + c) % 2 === 1;
+                                        const isSel = chess.selected && chess.selected[0] === r && chess.selected[1] === c;
+                                        const isMove = chess.legalMoves.some(([mr, mc]) => mr === r && mc === c);
+                                        const bg = isSel ? '#f6f669' : (isDark ? darkSq : lightSq);
+                                        return `
+                                            <div onclick="clickChessSquare(${r}, ${c})" style="background:${bg}"
+                                                class="relative flex items-center justify-center cursor-pointer select-none">
+                                                ${c === 0 ? `<span class="absolute top-0.5 left-1 text-[9px] font-black ${isDark ? 'text-white/80' : 'text-zinc-800/80'}">${8 - r}</span>` : ''}
+                                                ${r === 7 ? `<span class="absolute bottom-0.5 right-1 text-[9px] font-black ${isDark ? 'text-white/80' : 'text-zinc-800/80'}">${'abcdefgh'[c]}</span>` : ''}
+                                                ${cell ? PIECE_SVGS[cell] : ''}
+                                                ${isMove ? `<span class="w-3.5 h-3.5 rounded-full bg-black/25 pointer-events-none"></span>` : ''}
+                                            </div>
+                                        `;
+                                    }).join('')).join('')}
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between bg-[#1e1d1a] px-3 py-2 rounded-xl border border-zinc-800">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-8 h-8 rounded-lg bg-emerald-600/30 border border-emerald-500/40 flex items-center justify-center text-lg">🫐</span>
+                                    <div>
+                                        <div class="text-xs font-extrabold">BlueberryPlayer <span class="ml-1 px-1.5 py-0.5 rounded bg-white text-black text-[10px] font-black">WHITE PIECES (BOTTOM)</span></div>
+                                        <div class="text-[11px] text-emerald-400">${chess.turn === 'w' ? 'Your Turn' : 'Bot Thinking...'}</div>
+                                    </div>
+                                </div>
+                                <div class="px-3 py-1 rounded bg-white text-black font-mono font-extrabold text-sm">10:00</div>
+                            </div>
+                        </div>
+
+                        <!-- Right: Chess.com Controls, Elo Slider & Game Review -->
+                        <div class="lg:col-span-5 bg-[#1e1d1a] rounded-2xl p-4 border border-zinc-800 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <span class="font-black text-base flex items-center gap-2"><span class="text-emerald-400">♟️</span> Chess.com</span>
+                                <div class="flex gap-1">
+                                    <button type="button" onclick="setChessTheme('green')" class="px-2 py-1 rounded bg-emerald-700 text-[10px] font-bold cursor-pointer">Green</button>
+                                    <button type="button" onclick="setChessTheme('brown')" class="px-2 py-1 rounded bg-amber-700 text-[10px] font-bold cursor-pointer">Brown</button>
+                                    <button type="button" onclick="setChessTheme('blue')" class="px-2 py-1 rounded bg-sky-700 text-[10px] font-bold cursor-pointer">Blue</button>
+                                </div>
+                            </div>
+
+                            <!-- 100 to 3200 Elo Selector -->
+                            <div class="bg-[#262421] p-3 rounded-xl border border-zinc-700/70 space-y-2">
+                                <div class="flex items-center justify-between text-xs font-bold">
+                                    <span>Bot Strength</span>
+                                    <span class="text-emerald-400 font-mono">${chess.botElo} Elo</span>
+                                </div>
+                                <input type="range" min="100" max="3200" step="50" value="${chess.botElo}" onchange="setChessBotElo(this.value)" class="w-full accent-emerald-500 cursor-pointer" />
+                                <div class="flex justify-between gap-1">
+                                    ${[100, 800, 1400, 2200, 3200].map(e => `<button type="button" onclick="setChessBotElo(${e})" class="flex-1 py-1 rounded text-[10px] font-bold cursor-pointer ${chess.botElo === e ? 'bg-emerald-600 text-white' : 'bg-zinc-800 text-zinc-300'}">${e}</button>`).join('')}
+                                </div>
+                            </div>
+
+                            <!-- Game Review & New Game -->
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="startChessGameReview()" class="py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 font-extrabold text-xs cursor-pointer">🔍 Game Review</button>
+                                <button type="button" onclick="initChessBoard(); renderViewport();" class="py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#95cc5c] text-black font-extrabold text-xs cursor-pointer">New Match</button>
+                            </div>
+
+                            ${chess.reviewMode ? `
+                                <div class="bg-sky-950/50 border border-sky-500/40 p-3 rounded-xl space-y-2 text-xs">
+                                    <div class="flex items-center justify-between font-bold text-sky-300">
+                                        <span>Game Review (${chess.reviewIndex + 1}/${chess.history.length})</span>
+                                        <button type="button" onclick="chess.reviewMode=false; renderViewport();" class="text-zinc-300 hover:text-white cursor-pointer">Exit</button>
+                                    </div>
+                                    <div class="text-white font-bold">Move: ${escapeHtml(chess.history[chess.reviewIndex]?.san || '')} — <span class="text-emerald-400">${chess.history[chess.reviewIndex]?.badge || ''}</span></div>
+                                    <div class="flex gap-2">
+                                        <button type="button" onclick="stepChessReview(-1)" class="flex-1 py-1.5 rounded bg-zinc-800 font-bold cursor-pointer">◀ Prev</button>
+                                        <button type="button" onclick="stepChessReview(1)" class="flex-1 py-1.5 rounded bg-zinc-800 font-bold cursor-pointer">Next ▶</button>
+                                    </div>
+                                </div>
+                            ` : ''}
+
+                            <!-- Move List -->
+                            <div class="bg-[#262421] rounded-xl p-3 border border-zinc-800 max-h-48 overflow-y-auto">
+                                <div class="text-[11px] font-bold text-zinc-400 mb-2">Move History</div>
+                                <div class="grid grid-cols-2 gap-1 text-xs font-mono">
+                                    ${chess.history.map((m, i) => `<div class="px-2 py-1 rounded bg-zinc-900/70">${i + 1}. ${escapeHtml(m.san)}</div>`).join('') || '<span class="text-zinc-500 col-span-2">Click a white piece to start!</span>'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // 7. FULL IN-APP YOUTUBE (ERROR 153 FIXED + LIVE SEARCH)
+        // ==========================================
+        const CURATED_YT = [
+            { id: 'M7lc1UVf-VE', title: 'YouTube Interactive Player Demo', channel: 'YouTube Developers' },
+            { id: 'jfKfPfyJRdk', title: 'lofi hip hop radio 📚 beats to relax/study to', channel: 'Lofi Girl' },
+            { id: '5qap5aO4i9A', title: 'lofi hip hop radio — chill beats', channel: 'Lofi Girl' },
+            { id: 'aqz-KE-bpKQ', title: 'Big Buck Bunny 60fps 4K Official', channel: 'Blender Foundation' },
+            { id: 'LXb3EKWsInQ', title: 'COSTA RICA IN 4K 60fps HDR', channel: 'Jacob + Katie Schwarz' },
+            { id: 'hHW1oY26kxQ', title: 'Space Ambient Music — Deep Space', channel: 'Relaxation Ambient' }
+        ];
+
+        function extractYouTubeId(input) {
+            const s = (input || '').trim();
+            if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+            const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+            return m ? m[1] : null;
+        }
+
+        window.playYouTubeVideo = function(id, title, channel) {
+            state.ytSelectedId = id;
+            state.ytSelectedTitle = title || 'YouTube Video';
+            state.ytSelectedChannel = channel || 'YouTube';
+            renderViewport();
+        };
+
+        window.setYouTubeEngine = function(eng) {
+            state.ytEngine = eng;
+            renderViewport();
+        };
+
+        window.searchYouTubeVideos = async function(q) {
+            const query = (q || '').trim();
+            if (!query) return;
+            const directId = extractYouTubeId(query);
+            if (directId) {
+                playYouTubeVideo(directId, `YouTube Video (${directId})`, 'Direct Video');
+                return;
+            }
+            state.ytQuery = query;
+            state.ytLoading = true;
+            renderViewport();
+
+            try {
+                const res = await fetch(`https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(query)}&filter=videos`);
+                const data = await res.json();
+                const items = (data?.items || []).filter(x => x.url && x.url.includes('v=')).slice(0, 12).map(x => ({
+                    id: x.url.split('v=')[1].slice(0, 11),
+                    title: x.title || 'YouTube Video',
+                    channel: x.uploaderName || 'Creator'
+                }));
+                state.ytResults = items.length > 0 ? items : CURATED_YT;
+                if (items[0]) {
+                    state.ytSelectedId = items[0].id;
+                    state.ytSelectedTitle = items[0].title;
+                    state.ytSelectedChannel = items[0].channel;
+                }
+            } catch (e) {
+                state.ytResults = CURATED_YT;
+            }
+            state.ytLoading = false;
+            renderViewport();
+        };
+
+        function renderYouTubeView(vp) {
+            const vids = state.ytResults.length > 0 ? state.ytResults : CURATED_YT;
+            const vidId = state.ytSelectedId;
+            const embedUrl = state.ytEngine === 'nocookie'
+                ? `https://www.youtube-nocookie.com/embed/${vidId}?autoplay=1&rel=0`
+                : `https://www.youtube.com/embed/${vidId}?autoplay=1&rel=0&enablejsapi=1`;
+
+            vp.innerHTML = `
+                <div class="flex-1 bg-[#0f0f0f] text-white p-4 overflow-y-auto">
+                    <div class="max-w-6xl mx-auto space-y-4">
+                        <div class="flex flex-wrap items-center gap-3 justify-between">
+                            <div class="flex items-center gap-2 font-black text-lg">
+                                <span class="px-2.5 py-0.5 rounded-lg bg-red-600 text-white text-sm">▶</span>
+                                <span>YouTube</span>
+                            </div>
+                            <form onsubmit="event.preventDefault(); searchYouTubeVideos(document.getElementById('yt-q').value);" class="flex-1 max-w-xl flex gap-2">
+                                <input id="yt-q" type="text" value="${escapeHtml(state.ytQuery)}" placeholder="Search any YouTube video or paste YouTube link / Video ID..."
+                                    class="flex-1 px-4 py-2 rounded-full bg-[#121212] border border-zinc-700 text-xs sm:text-sm text-white focus:outline-none focus:border-red-500" />
+                                <button type="submit" class="px-5 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 text-xs font-bold cursor-pointer">Search</button>
+                            </form>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                            <div class="lg:col-span-8 space-y-3">
+                                <div class="aspect-video w-full rounded-2xl overflow-hidden bg-black border border-zinc-800 shadow-2xl">
+                                    ${state.ytEngine === 'html5' ? `
+                                        <video controls autoplay class="w-full h-full object-contain bg-black" src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"></video>
+                                    ` : `
+                                        <iframe src="${embedUrl}" referrerpolicy="strict-origin-when-cross-origin"
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                            allowfullscreen class="w-full h-full border-0"></iframe>
+                                    `}
+                                </div>
+                                <div class="flex flex-wrap items-center justify-between gap-2 bg-[#181818] p-3.5 rounded-2xl border border-zinc-800">
+                                    <div>
+                                        <h2 class="font-extrabold text-sm sm:text-base">${escapeHtml(state.ytSelectedTitle)}</h2>
+                                        <div class="text-xs text-zinc-400 mt-0.5">${escapeHtml(state.ytSelectedChannel)}</div>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 text-[11px]">
+                                        <span class="text-zinc-400">Player Fix:</span>
+                                        <button type="button" onclick="setYouTubeEngine('standard')" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer ${state.ytEngine === 'standard' ? 'bg-red-600 text-white' : 'bg-zinc-800'}">YouTube</button>
+                                        <button type="button" onclick="setYouTubeEngine('nocookie')" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer ${state.ytEngine === 'nocookie' ? 'bg-red-600 text-white' : 'bg-zinc-800'}">No-Cookie</button>
+                                        <button type="button" onclick="setYouTubeEngine('html5')" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer ${state.ytEngine === 'html5' ? 'bg-red-600 text-white' : 'bg-zinc-800'}">Built-in MP4</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-4 space-y-2.5">
+                                <div class="text-xs font-bold uppercase tracking-wider text-zinc-400">${state.ytLoading ? 'Searching YouTube...' : 'Up Next & Search Results'}</div>
+                                ${vids.map(v => `
+                                    <button type="button" onclick="playYouTubeVideo('${v.id}', '${escapeHtml(v.title).replace(/'/g, '')}', '${escapeHtml(v.channel).replace(/'/g, '')}')"
+                                        class="w-full flex items-center gap-3 p-2 rounded-xl bg-[#181818] hover:bg-zinc-800 border border-zinc-800 text-left cursor-pointer">
+                                        <img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/18181b/ffffff?text=YouTube'" class="w-28 aspect-video rounded-lg object-cover shrink-0 bg-zinc-900" />
+                                        <div class="min-w-0">
+                                            <div class="text-xs font-bold text-white line-clamp-2">${escapeHtml(v.title)}</div>
+                                            <div class="text-[11px] text-zinc-400 mt-1 truncate">${escapeHtml(v.channel)}</div>
+                                        </div>
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // 8. 125+ GAMES ARCADE VIEW (MULTI-ENGINE)
+        // ==========================================
+        function renderGamesArcadeView(vp) {
+            if (state.activeArcadeGame) {
+                const g = state.activeArcadeGame;
+                vp.innerHTML = `
+                    <div class="flex-1 flex flex-col items-center justify-center p-4 bg-[#0b1120]">
+                        <div class="w-full max-w-2xl glass rounded-3xl p-5 border border-slate-700 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2 font-black text-base"><span>${g.icon}</span><span>${escapeHtml(g.title)}</span></div>
+                                <button type="button" onclick="state.activeArcadeGame=null; renderViewport();" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer">← All 125+ Games</button>
+                            </div>
+                            <div id="arcade-stage" class="w-full h-80 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center overflow-hidden relative"></div>
+                            <div class="text-center text-xs text-slate-400">Use Arrow Keys / WASD / Spacebar or Click/Tap inside the arena!</div>
+                        </div>
+                    </div>
+                `;
+                mountArcadeEngine(g);
+                return;
+            }
+
+            const cats = ['All', '3D World', 'Strategy', 'Shooter', 'Runner', 'Arcade', 'Racing', 'Sports', 'Memory'];
+            const list = GAMES_CATALOG.filter(g =>
+                (state.arcadeFilter === 'All' || g.cat === state.arcadeFilter) &&
+                (!state.arcadeSearch.trim() || g.title.toLowerCase().includes(state.arcadeSearch.toLowerCase()))
+            );
+
+            vp.innerHTML = `
+                <div class="max-w-6xl mx-auto w-full p-4 sm:p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h1 class="text-xl font-black text-white">🎮 Blueberry Arcade (${GAMES_CATALOG.length} Games)</h1>
+                            <p class="text-xs text-slate-400">Click any game below or use the Game Controller icon next to Settings</p>
+                        </div>
+                        <input type="text" value="${escapeHtml(state.arcadeSearch)}" oninput="state.arcadeSearch=this.value; renderViewport();" placeholder="Search 125+ games..."
+                            class="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-violet-400" />
+                    </div>
+
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                        ${cats.map(c => `<button type="button" onclick="state.arcadeFilter='${c}'; renderViewport();" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer shrink-0 ${state.arcadeFilter === c ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">${c}</button>`).join('')}
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
+                        ${list.map(g => `
+                            <button type="button" onclick="launchCatalogGame('${g.id}')"
+                                class="glass hover:bg-slate-800 p-4 rounded-2xl flex flex-col items-center text-center gap-2 border border-slate-700/70 hover:border-violet-400/60 transition-all cursor-pointer">
+                                <span class="text-3xl">${g.icon}</span>
+                                <span class="text-xs font-extrabold text-white line-clamp-1">${escapeHtml(g.title)}</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${escapeHtml(g.cat)}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function mountArcadeEngine(game) {
+            const stage = document.getElementById('arcade-stage');
+            if (!stage) return;
+            if (game.mode === 'memory') {
+                const icons = ['🫐', '🚀', '💎', '👑', '🐉', '⚡', '🫐', '🚀', '💎', '👑', '🐉', '⚡'].sort(() => Math.random() - 0.5);
+                let flipped = [], matched = new Set();
+                const renderCards = () => {
+                    stage.innerHTML = `<div class="grid grid-cols-4 gap-2.5 p-4 w-full max-w-sm">${icons.map((ic, i) => `
+                        <button type="button" data-idx="${i}" class="mem-card h-16 rounded-xl text-2xl font-bold flex items-center justify-center cursor-pointer ${matched.has(i) || flipped.includes(i) ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-500'}">
+                            ${matched.has(i) || flipped.includes(i) ? ic : '?'}
+                        </button>
+                    `).join('')}</div>`;
+                    stage.querySelectorAll('.mem-card').forEach(btn => btn.addEventListener('click', () => {
+                        const idx = Number(btn.dataset.idx);
+                        if (matched.has(idx) || flipped.includes(idx) || flipped.length >= 2) return;
+                        flipped.push(idx);
+                        renderCards();
+                        if (flipped.length === 2) {
+                            const [a, b] = flipped;
+                            if (icons[a] === icons[b]) { matched.add(a); matched.add(b); flipped = []; renderCards(); }
+                            else setTimeout(() => { flipped = []; renderCards(); }, 600);
+                        }
+                    }));
+                };
+                renderCards();
+                return;
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 600; canvas.height = 320;
+            canvas.className = 'w-full h-full block';
+            stage.innerHTML = '';
+            stage.appendChild(canvas);
+            const ctx = canvas.getContext('2d');
+            let score = 0, px = 280, py = 260, vy = 0, bullets = [], targets = [], frame = 0, animId;
+
+            const onKey = (e) => {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') px = Math.max(20, px - 24);
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') px = Math.min(540, px + 24);
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    if (game.mode === 'shooter') bullets.push({ x: px + 18, y: py });
+                    else if (py >= 250) vy = -11;
+                }
+            };
+            canvas.addEventListener('pointermove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                px = Math.max(10, Math.min(550, ((e.clientX - rect.left) / rect.width) * 600 - 20));
+            });
+            canvas.addEventListener('pointerdown', () => {
+                if (game.mode === 'shooter') bullets.push({ x: px + 18, y: py });
+                else if (py >= 250) vy = -11;
+            });
+            window.addEventListener('keydown', onKey);
+
+            const loop = () => {
+                animId = requestAnimationFrame(loop);
+                frame++;
+                ctx.fillStyle = '#090d16';
+                ctx.fillRect(0, 0, 600, 320);
+
+                if (game.mode === 'shooter') {
+                    if (frame % 35 === 0) targets.push({ x: 30 + Math.random() * 520, y: 10 });
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillRect(px, 275, 40, 22);
+                    bullets.forEach(b => b.y -= 7);
+                    bullets = bullets.filter(b => b.y > 0);
+                    ctx.fillStyle = '#facc15';
+                    bullets.forEach(b => ctx.fillRect(b.x, b.y, 4, 12));
+                    targets.forEach(t => t.y += 2.2);
+                    for (let i = targets.length - 1; i >= 0; i--) {
+                        const t = targets[i];
+                        ctx.fillStyle = '#f43f5e';
+                        ctx.fillRect(t.x, t.y, 28, 22);
+                        if (bullets.some(b => b.x > t.x && b.x < t.x + 28 && b.y < t.y + 22)) {
+                            targets.splice(i, 1);
+                            score += 10;
+                        }
+                    }
+                } else {
+                    if (frame % 55 === 0) targets.push({ x: 600, y: 265 });
+                    vy += 0.6; py = Math.min(255, py + vy);
+                    ctx.fillStyle = '#a855f7';
+                    ctx.fillRect(70, py, 32, 32);
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(0, 287, 600, 33);
+                    targets.forEach(t => {
+                        t.x -= 5;
+                        ctx.fillStyle = '#f97316';
+                        ctx.fillRect(t.x, t.y, 22, 22);
+                        if (t.x < 100 && t.x > 55 && py > 235) { score = 0; t.x = -50; }
+                        else if (t.x === 50) score += 5;
+                    });
+                    targets = targets.filter(t => t.x > -30);
+                }
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 16px Inter, sans-serif';
+                ctx.fillText(`Score: ${score}`, 16, 28);
+            };
+            loop();
+            activeCleanup = () => { cancelAnimationFrame(animId); window.removeEventListener('keydown', onKey); };
+        }
+
+        // ==========================================
+        // 9. NOTES, CALCULATOR & SEARCH VIEWS
+        // ==========================================
+        function renderNotesView(vp) {
+            vp.innerHTML = `
+                <div class="max-w-4xl mx-auto w-full flex-1 flex flex-col p-5 gap-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-extrabold text-base">📝 Blueberry Notes</h2>
+                        <button type="button" onclick="navigator.clipboard?.writeText(state.notes); showToast('Notes copied!');" class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold cursor-pointer">Copy</button>
+                    </div>
+                    <textarea oninput="state.notes=this.value" class="flex-1 w-full glass rounded-2xl p-4 text-sm text-white font-mono focus:outline-none">${escapeHtml(state.notes)}</textarea>
+                </div>
+            `;
+        }
+
+        function renderCalculatorView(vp) {
+            const keys = ['C', '(', ')', '/', '7', '8', '9', '*', '4', '5', '6', '-', '1', '2', '3', '+', '0', '.', '⌫', '='];
+            vp.innerHTML = `
+                <div class="flex-1 flex items-center justify-center p-4">
+                    <div class="glass rounded-3xl p-5 w-full max-w-xs border border-slate-700">
+                        <div class="bg-slate-950 rounded-2xl p-4 mb-3 text-right font-mono text-2xl font-black text-white truncate">${escapeHtml(state.calcDisplay)}</div>
+                        <div class="grid grid-cols-4 gap-2">
+                            ${keys.map(k => `<button type="button" onclick="pressCalc('${k}')" class="h-12 rounded-xl font-bold text-sm cursor-pointer ${k === '=' ? 'bg-blue-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-100'}">${k}</button>`).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.pressCalc = function(k) {
+            if (k === 'C') state.calcDisplay = '0';
+            else if (k === '⌫') state.calcDisplay = state.calcDisplay.length > 1 ? state.calcDisplay.slice(0, -1) : '0';
+            else if (k === '=') {
+                try { state.calcDisplay = String(Function('"use strict";return (' + state.calcDisplay.replace(/[^0-9+\-*/().]/g, '') + ')')()); }
+                catch (e) { state.calcDisplay = 'Error'; }
+            } else state.calcDisplay = (state.calcDisplay === '0' || state.calcDisplay === 'Error') ? k : state.calcDisplay + k;
+            renderViewport();
+        };
+
+        async function runSearchForTab(tab, query) {
+            try {
+                const res = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*&srlimit=6`);
+                const data = await res.json();
+                tab.searchResults = data?.query?.search || [];
+            } catch (e) {
+                tab.searchResults = [];
+            }
+            if (state.activeTabId === tab.id) renderViewport();
+        }
+
+        function renderSearchView(vp, tab, query) {
+            const results = tab.searchResults;
+            vp.innerHTML = `
+                <div class="max-w-4xl mx-auto w-full p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                        <h2 class="font-extrabold text-base">🦆 Search Results for "${escapeHtml(query)}"</h2>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="navigateCurrentTab('youtube'); searchYouTubeVideos('${escapeHtml(query).replace(/'/g, '')}');" class="px-3 py-1.5 rounded-xl bg-red-600/25 border border-red-500/40 text-xs font-bold text-red-200 cursor-pointer">▶ Search on YouTube</button>
+                            <a href="https://duckduckgo.com/?q=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-white">Open DuckDuckGo ↗</a>
+                        </div>
+                    </div>
+                    ${!results ? `<div class="text-xs text-slate-400">Searching...</div>` : results.length === 0 ? `<div class="glass p-4 rounded-2xl text-xs text-slate-300">No instant reader articles found. Try opening DuckDuckGo above!</div>` : results.map(r => `
+                        <div class="glass p-4 rounded-2xl border border-slate-800">
+                            <div class="font-bold text-sm text-blue-300">${escapeHtml(r.title)}</div>
+                            <p class="text-xs text-slate-300 mt-1 leading-relaxed">${escapeHtml(r.snippet.replace(/<[^>]+>/g, ''))}...</p>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // 10. BOOTSTRAP
+        // ==========================================
+        createTab('home');
+    </script>
+</body>
+</html>
